@@ -721,6 +721,19 @@ const SPK_ON = '<svg viewBox="0 0 24 24" fill="#3a2340"><path d="M4 9h4l5-4v14l-
 const SPK_OFF = '<svg viewBox="0 0 24 24" fill="#3a2340"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="#3a2340" stroke-width="2.2" stroke-linecap="round"/></svg>';
 function drawMute() { $('bmute').innerHTML = S.muted ? SPK_OFF : SPK_ON; }
 $('bmute').addEventListener('click', () => { audioInit(); S.muted = !S.muted; drawMute(); play('tap'); save(); });
+function showHelp() {
+  const wd = W(), first = wd.lines[0].name.toLowerCase(), place = { snack: 'shop', space: 'cargo rocket', camp: 'trading post' }[wd.id];
+  showModal(`<h2>How to play</h2><ol>
+    <li><b>Tap a machine</b> (or its picture in the list) to make ${first}. It rides the belt to the ${place} and turns into ${wd.coin}.</li>
+    <li><b>Level up</b> a line to earn more each time. At level 10, 25, 50 and more it gets twice as fast.</li>
+    <li><b>Build</b> new lines further down the list. Each one earns more than the last.</li>
+    <li><b>Hire a helper</b> and that line runs by itself, even when the game is closed.</li>
+    <li><b>Boosts</b> make lines earn 2 to 5 times more. A green dot shows when you can buy something.</li>
+    <li><b>Tap the glowing gift</b> when it floats by for a bonus.</li>
+    <li>Save up to unlock the <b>Space Mine</b>, then the <b>Survival Camp</b>, in Worlds.</li></ol>
+    <p>The button at the bottom right switches between buying 1, 10 or as many levels as you can.</p><button class="go" data-close>Got it!</button>`);
+}
+$('bhelp').addEventListener('click', () => { audioInit(); play('tap'); showHelp(); });
 $('bworld').addEventListener('click', () => { audioInit(); switchTab('worlds'); });
 $('buymode').addEventListener('click', () => { audioInit(); S.buyMode = S.buyMode === 1 ? 10 : S.buyMode === 10 ? 0 : 1; $('buymode').textContent = S.buyMode ? 'x' + S.buyMode : 'Max'; play('tap'); updateUI(); });
 $('gbtn').addEventListener('click', () => { audioInit(); unlockWorld(S.world + 1); });
