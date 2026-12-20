@@ -69,18 +69,64 @@ export const CASHIER_COST = 350;
 export const SPEED = [3.4, 4.0, 4.6, 5.2];
 export const speedCost = lvl => [120, 700, 3000][lvl];
 export const NEXT_WORLD_COST = 40000;
+export const beltCost = (w, i) => Math.round(Math.max(150, WORLDS[w].lines[i].build * 1.5));
+export const DRIVE_COST = 2500;
+export const PRICE_UP = [1, 1.25, 1.6, 2];          // better recipes multiply prices
+export const priceCost = lvl => [800, 4000, 20000][lvl];
+export const SHOP = [{ q: 6, rate: 1 }, { q: 8, rate: 1.25 }, { q: 10, rate: 1.5 }]; // queue length, customers coming faster
+export const shopCost = lvl => [1500, 9000][lvl];
+export const VIP_MULT = 3, CAR_MULT = 1.5, RUSH_MULT = 1.5;
+
+// Goals: done one after another, each pays a reward when you tap it.
+export function goal(w, n) {
+  const L = WORLDS[w].lines.map(l => l.name.toLowerCase());
+  const list = [
+    { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 20 },
+    { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 30 },
+    { text: 'Sell 25 things', kind: 'sold', target: 25, reward: 40 },
+    { text: 'Hire a worker', kind: 'workers', target: 1, reward: 60 },
+    { text: 'Hire a cashier', kind: 'cashier', target: 1, reward: 100 },
+    { text: 'Serve a VIP', kind: 'vip', target: 1, reward: 150 },
+    { text: 'Build a conveyor belt', kind: 'belts', target: 1, reward: 200 },
+    { text: `Sell 50 ${L[1]}`, kind: 'soldP', p: 1, target: 50, reward: 300 },
+    { text: 'Build 4 machines', kind: 'mach', target: 4, reward: 500 },
+    { text: 'Open the drive-through', kind: 'drive', target: 1, reward: 800 },
+    { text: 'Serve 10 cars', kind: 'cars', target: 10, reward: 1500 },
+    { text: 'Serve 5 VIPs', kind: 'vip', target: 5, reward: 2500 },
+    { text: 'Build all 6 machines', kind: 'mach', target: 6, reward: 4000 },
+    { text: 'Sell 1,000 things', kind: 'sold', target: 1000, reward: 8000 },
+  ];
+  if (n < list.length) return list[n];
+  const k = n - list.length + 1, t = 1000 * Math.pow(2, k);
+  return { text: `Sell ${t.toLocaleString('en')} things`, kind: 'sold', target: t, reward: 8000 * Math.pow(2, k) };
+}
+export function goalProgress(sw, g) {
+  switch (g.kind) {
+    case 'soldP': return sw.soldBy[g.p] || 0;
+    case 'sold': return sw.sold;
+    case 'mach': return sw.mach.filter(Boolean).length;
+    case 'workers': return sw.workers;
+    case 'cashier': return sw.cashier ? 1 : 0;
+    case 'vip': return sw.vip;
+    case 'belts': return sw.belt.filter(Boolean).length;
+    case 'drive': return sw.drive ? 1 : 0;
+    case 'cars': return sw.cars;
+  }
+  return 0;
+}
 
 // What a world earns a second while nobody is playing it (needs a cashier and a worker).
 export function awayRate(sw, w) {
-  if (!sw.open || !sw.cashier || !sw.workers) return 0;
+  const belts = sw.belt.filter(Boolean).length;
+  if (!sw.open || !sw.cashier || !(sw.workers || belts)) return 0;
   const built = sw.mach.map((lvl, i) => [lvl, i]).filter(([lvl]) => lvl > 0);
   if (!built.length) return 0;
-  const share = Math.min(1, sw.workers / built.length);
-  return 0.35 * share * built.reduce((t, [lvl, i]) => t + WORLDS[w].lines[i].price / makeTime(w, i, lvl), 0);
+  const share = Math.min(1, (sw.workers + belts) / built.length);
+  return 0.35 * share * PRICE_UP[sw.price] * built.reduce((t, [lvl, i]) => t + WORLDS[w].lines[i].price / makeTime(w, i, lvl), 0);
 }
 
 export function newWorld(w) {
-  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0 };
+  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0], belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0 };
 }
 export function newSave() {
   return { v: 2, world: 0, worlds: WORLDS.map((_, w) => newWorld(w)), muted: false, last: Date.now(), seenHelp: false };
@@ -100,9 +146,12 @@ export function loadSave(raw) {
       sw.open = w === 0 || !!ow.open; sw.coins = num(ow.coins); sw.pile = num(ow.pile); sw.sold = num(ow.sold);
       sw.bag = int(ow.bag, 0, BAG.length - 1); sw.speed = int(ow.speed, 0, SPEED.length - 1);
       sw.workers = int(ow.workers, 0, MAX_WORKERS); sw.cashier = !!ow.cashier;
+      sw.drive = !!ow.drive; sw.price = int(ow.price, 0, PRICE_UP.length - 1); sw.shop = int(ow.shop, 0, SHOP.length - 1);
+      sw.goal = int(ow.goal, 0, 999); sw.vip = int(ow.vip, 0, 1e9); sw.cars = int(ow.cars, 0, 1e9);
       for (let i = 0; i < 6; i++) {
         sw.mach[i] = int(ow.mach && ow.mach[i], i === 0 ? 1 : 0, MAX_MACHINE_LVL);
         sw.tray[i] = int(ow.tray && ow.tray[i], 0, 40); sw.stock[i] = int(ow.stock && ow.stock[i], 0, 60);
+        sw.soldBy[i] = int(ow.soldBy && ow.soldBy[i], 0, 1e12); sw.belt[i] = !!(ow.belt && ow.belt[i]) && sw.mach[i] > 0;
       }
       if (ow.paid && typeof ow.paid === 'object') for (const k of Object.keys(ow.paid).slice(0, 40)) if (/^[a-z0-9-]{1,20}$/.test(k)) sw.paid[k] = num(ow.paid[k]);
     });
