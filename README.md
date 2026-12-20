@@ -2,6 +2,8 @@
 
 A cute 3D idle tycoon game for Jack and Ben, built with Claude from Kenney's free (CC0) asset packs.
 
+**Play it at https://jonnymccormick-ops.github.io/tinyworks/** (once GitHub Pages is turned on).
+
 Tap a machine to make something, watch it ride the belt to the shop and turn into coins, then level up, hire helpers and buy boosts.
 
 ## Worlds
