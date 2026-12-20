@@ -328,7 +328,7 @@ function buildDecor(id) {
 function addWorker(pop) {
   const wd = W();
   const o = inst(wd.worker[0], wd.worker[1], 0.8);
-  add(o, DROP.x - 0.6, 0, DROP.z + 0.8 + workers.length * 0.3);
+  add(o, DROP.x - 0.6 - (workers.length % 4) * 0.4, 0, DROP.z + 0.8 + Math.floor(workers.length / 4) * 0.4);
   const wk = { o, a: animated(o), stack: [], incoming: 0, tick: 0, state: 'idle', target: -1, wait: rnd(0.2, 1), h: o.userData.h };
   workers.push(wk);
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
@@ -498,7 +498,7 @@ function collectPile() {
 
 // ---------- workers ----------
 function updateWorkers(dt) {
-  const s = sw(), cap = 4, sp = 2.4;
+  const s = sw(), cap = D.workerCarry(s.bag), sp = 2.4;
   for (const wk of workers) {
     if (wk.a) wk.a.mixer.update(dt);
     if (wk.state === 'idle') {
@@ -537,7 +537,7 @@ function updateCustomers(dt) {
   const s = sw();
   spawnT -= dt;
   const waiting = customers.filter(c => c.state !== 'leave').length;
-  if (spawnT <= 0 && waiting < QMAX) { spawnCustomer(); spawnT = rnd(2.2, 4.2) * (s.cashier ? 0.8 : 1) / (1 + 0.2 * (s.mach.filter(Boolean).length - 1)); }
+  if (spawnT <= 0 && waiting < QMAX) { spawnCustomer(); spawnT = rnd(2.2, 4.2) * (s.cashier ? 0.8 : 1) / (1 + 0.2 * (s.mach.filter(Boolean).length - 1) + 0.15 * s.workers); }
   let qi = 0;
   for (let k = customers.length - 1; k >= 0; k--) {
     const c = customers[k];
@@ -601,7 +601,7 @@ function padDefs() {
   });
   if (s.sold >= 5 && s.bag < D.BAG.length - 1) out.push({ id: `bag-${s.bag}`, x: GPAD.bag[0], z: GPAD.bag[1], cost: D.bagCost(s.bag), label: `Carry ${D.BAG[s.bag + 1]}`, glyph: 'bag', done: () => { s.bag++; play('boost'); } });
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
-  if (built >= 2 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
+  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
   if (s.mach[5] && D.WORLDS[w + 1] && !S.worlds[w + 1].open) out.push({ id: 'world', x: GPAD.world[0], z: GPAD.world[1], cost: D.NEXT_WORLD_COST, label: D.WORLDS[w + 1].name, glyph: 'star', big: true, done: () => { S.worlds[w + 1].open = true; save(); setTimeout(() => goWorld(w + 1, true), 400); } });
   return out;
@@ -828,7 +828,8 @@ function showHelp() {
     <li><b>Walk to the orange Drop mat</b> to put them on the counter.</li>
     <li>Customers take what they want. <b>Stand on the green Serve mat</b> so they can pay.</li>
     <li><b>Pick up the coins</b> next to the counter.</li>
-    <li><b>Stand on a square</b> to spend coins on it: new machines, faster machines, a bigger stack, running shoes, workers and a cashier.</li>
+    <li><b>Stand on a square</b> to spend coins on it: new machines, faster machines, a bigger stack, running shoes and a cashier.</li>
+    <li><b>Hire workers</b> on the person square (up to 8). They carry from the machines to the counter for you, and carry more when you buy a bigger stack.</li>
     <li>Build all six machines, then buy the star square to open a new world.</li></ol>
     <button class="go" data-close>Got it!</button>`);
 }

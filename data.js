@@ -62,8 +62,9 @@ export const trayCap = lvl => 6 + 2 * lvl;
 export const upgradeCost = (w, i, lvl) => Math.round(Math.max(30, WORLDS[w].lines[i].build) * 0.6 * Math.pow(2.2, lvl - 1) + 25 * lvl);
 export const BAG = [4, 6, 8, 10, 12, 15];
 export const bagCost = lvl => [40, 150, 500, 1600, 5000][lvl];
-export const MAX_WORKERS = 4;
-export const workerCost = n => [200, 900, 3500, 12000][n];
+export const MAX_WORKERS = 8;
+export const workerCost = n => [120, 400, 1200, 3500, 9000, 20000, 45000, 90000][n];
+export const workerCarry = bag => Math.max(3, BAG[bag] - 1); // workers carry a little less than you
 export const CASHIER_COST = 350;
 export const SPEED = [3.4, 4.0, 4.6, 5.2];
 export const speedCost = lvl => [120, 700, 3000][lvl];

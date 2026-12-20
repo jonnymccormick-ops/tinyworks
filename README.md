@@ -11,7 +11,7 @@ Tap a machine to make something, watch it ride the belt to the shop and turn int
 - Walk up to a machine to pick up what it makes; it stacks up in your arms.
 - Walk to the orange **Drop** mat to put it on the counter. Customers queue up and take what they want.
 - Stand on the green **Serve** mat so they can pay, then pick up the coins by the counter.
-- Stand on a square to spend coins on it: new machines, faster machines, carrying more, running shoes, workers who carry for you, and a cashier who serves for you.
+- Stand on a square to spend coins on it: new machines, faster machines, carrying more, running shoes, up to 8 workers who carry for you (the square appears after your first 5 sales), and a cashier who serves for you.
 - Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**.
 - A world with a cashier and at least one worker keeps earning while you are away (up to 4 hours).
 - Progress is saved on the device (localStorage, key `tinyworks-save-v2`).
