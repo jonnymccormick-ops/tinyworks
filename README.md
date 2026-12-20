@@ -6,18 +6,15 @@ A cute 3D idle tycoon game for Jack and Ben, built with Claude from Kenney's fre
 
 Tap a machine to make something, watch it ride the belt to the shop and turn into coins, then level up, hire helpers and buy boosts.
 
-## Worlds
-1. **Snack Factory:** cookies, donuts, burgers, pizza, ice cream, party cakes. Customers walk up to the shop.
-2. **Space Mine** (unlock with 1T snack coins): moon rocks, star crystals, meteors, rocket fuel, rovers, satellites. A cargo rocket launches from the pad.
-3. **Survival Camp** (unlock with 1T space credits): logs, stones, fish, planks, metal, tents, beside a campfire and a trading post.
-
 ## How it plays
-- Tap a machine (or its picture in the list) to make one item. Tapping a busy line hurries it.
-- Level up a line to earn more; levels 10, 25, 50, 100, 150, 200, 300 and 400 make it twice as fast.
-- Hire a helper and the line runs by itself, in every world, and while the game is closed (up to 8 hours).
-- Boosts multiply what a line (or everything) earns.
-- A glowing gift box floats by every minute or so: tap it for a bonus.
-- Progress is saved on the device (localStorage, key `tinyworks-save-v1`).
+- Drag anywhere on the screen to walk (arrow keys or WASD on a computer).
+- Walk up to a machine to pick up what it makes; it stacks up in your arms.
+- Walk to the orange **Drop** mat to put it on the counter. Customers queue up and take what they want.
+- Stand on the green **Serve** mat so they can pay, then pick up the coins by the counter.
+- Stand on a square to spend coins on it: new machines, faster machines, carrying more, running shoes, workers who carry for you, and a cashier who serves for you.
+- Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**.
+- A world with a cashier and at least one worker keeps earning while you are away (up to 4 hours).
+- Progress is saved on the device (localStorage, key `tinyworks-save-v2`).
 
 ## Files
 - `index.html`, `game.js` (three.js scene, loop, UI), `data.js` (worlds, numbers, save).
