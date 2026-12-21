@@ -38,7 +38,7 @@ export const WORLDS = [
     register: ['space', 'machine_generator'], hero: ['space', 'astronautA'], worker: ['chars', 'character-soldier'], cashier: ['space', 'astronautB'],
     customers: ['astronautA', 'astronautB'], customerKit: 'space',
     lines: lines([
-      { name: 'Royal jelly', item: ['proc', 'jelly'], src: ['space', 'machine_barrel'], icon: 'royal-jelly', aliens: true, price: 4 },
+      { name: 'Royal jelly', item: ['proc', 'jelly'], src: ['space', 'machine_barrel'], icon: 'royal-jelly', aliens: true, wild: true, price: 4 },
       { name: 'Star crystals', item: ['space', 'rock_crystals'], src: ['space', 'rock_crystalsLargeA'], icon: 'rock_crystals' },
       { name: 'Meteors', item: ['space', 'meteor'], src: ['space', 'meteor_detailed'], icon: 'meteor' },
       { name: 'Rocket fuel', item: ['space', 'barrel'], src: ['space', 'machine_barrelLarge'], icon: 'barrel' },
@@ -57,7 +57,7 @@ export const WORLDS = [
     register: ['camp', 'chest'], hero: ['chars', 'character-male-c'], worker: ['chars', 'character-worker'], cashier: ['chars', 'character-knight'],
     customers: ['character-raider', 'character-soldier', 'character-female-d', 'character-male-a', 'character-female-b'], customerKit: 'chars',
     lines: lines([
-      { name: 'Logs', item: ['camp', 'resource-wood'], src: ['camp', 'tree'], icon: 'resource-wood' },
+      { name: 'Logs', item: ['camp', 'resource-wood'], src: ['camp', 'resource-wood'], icon: 'resource-wood', chop: true, wild: true, price: 3 },
       { name: 'Stones', item: ['camp', 'resource-stone'], src: ['camp', 'rock-a'], icon: 'resource-stone' },
       { name: 'Fish', item: ['camp', 'fish-large'], src: ['camp', 'campfire-fishing-stand'], icon: 'fish-large' },
       { name: 'Planks', item: ['camp', 'resource-planks'], src: ['camp', 'workbench'], icon: 'resource-planks' },
@@ -94,6 +94,17 @@ export const ALIEN = { hp: 2, bigHp: 7, speed: 0.75 };
 export const maxAliens = lvl => 3 + lvl;           // lvl is the jelly tank's level
 export const alienEvery = lvl => 3.6 * Math.pow(0.85, Math.max(0, lvl - 1));
 export const TROOPER = { range: 2.7, rate: 0.9, dmg: 2.5 };
+
+// ---- Survival Camp: chopping trees, woodcutter huts and the campfire at night ----
+export const AXE = [1.0, 0.75, 0.55, 0.42, 0.32];       // seconds to chop one log
+export const axeCost = lvl => [150, 700, 2800, 9000][lvl];
+export const TREE_LOGS = 3, treeRegrow = lvl => 26 * Math.pow(0.85, Math.max(0, lvl - 1));
+export const HUTS = 3;
+export const hutCost = (k, lvl) => lvl ? [1500, 6000, 18000][k] : [300, 1800, 6500][k];
+export const HUT_RATE = [0, 2.6, 1.3];                   // seconds per log: none, hut, bigger hut
+export const JACK_CHOP = 1.1;                            // a lumberjack's seconds per log
+export const FIRE_MAX = 10, FIRE_BURN = { day: 22, night: 7 }; // seconds per log burnt
+export const DAY_LEN = 150, NIGHT_LEN = 45, NIGHT_MULT = 1.5;
 export const PARTY_MULT = 4, GOLD_MULT = 10;
 
 // ---- numbers ----
@@ -121,7 +132,33 @@ export const VIP_MULT = 3, CAR_MULT = 1.5, RUSH_MULT = 1.5;
 // Goals: done one after another, each pays a reward when you tap it.
 export function goal(w, n) {
   const L = WORLDS[w].lines.map(l => l.name.toLowerCase());
-  const list = WORLDS[w].id === 'space' ? [
+  const camp = WORLDS[w].id === 'camp' && [
+    { text: 'Chop 5 logs', kind: 'chopped', target: 5, reward: 20 },
+    { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 30 },
+    { text: 'Put 3 logs on the campfire', kind: 'fed', target: 3, reward: 40 },
+    { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 50 },
+    { text: 'Get a sharper axe', kind: 'axe', target: 1, reward: 60 },
+    { text: 'Hire a lumberjack', kind: 'workers', target: 1, reward: 80 },
+    { text: 'Keep the fire going all night', kind: 'nights', target: 1, reward: 200 },
+    { text: 'Build a woodcutter hut', kind: 'huts', target: 1, reward: 150 },
+    { text: 'Hire a cashier', kind: 'cashier', target: 1, reward: 150 },
+    { text: 'Chop 100 logs', kind: 'chopped', target: 100, reward: 500 },
+    { text: 'Build a conveyor belt', kind: 'belts', target: 1, reward: 400 },
+    { text: 'Build 3 woodcutter huts', kind: 'huts', target: 3, reward: 1500 },
+    { text: 'Keep the fire going 5 nights', kind: 'nights', target: 5, reward: 2000 },
+    { text: 'Build 4 machines', kind: 'mach', target: 4, reward: 1000 },
+    { text: 'Serve 5 VIPs', kind: 'vip', target: 5, reward: 2500 },
+    { text: 'Build all 6 machines', kind: 'mach', target: 6, reward: 4000 },
+    { text: 'Sell 1,000 things', kind: 'sold', target: 1000, reward: 8000 },
+    { text: 'Open the west wing', kind: 'west', target: 1, reward: 1000 },
+    { text: 'Fix a jammed machine', kind: 'fixed', target: 1, reward: 600 },
+    { text: 'Find a golden item', kind: 'golds', target: 1, reward: 1000 },
+    { text: 'Finish a party order', kind: 'parties', target: 1, reward: 3000 },
+    { text: 'Open the back kitchen', kind: 'kitchen', target: 1, reward: 3000 },
+    { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
+    { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
+  ];
+  const list = camp || (WORLDS[w].id === 'space' ? [
     { text: 'Zap 5 aliens with your shield', kind: 'zapped', target: 5, reward: 20 },
     { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 30 },
     { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 40 },
@@ -168,7 +205,7 @@ export function goal(w, n) {
     { text: 'Open the back kitchen', kind: 'kitchen', target: 1, reward: 3000 },
     { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
     { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
-  ];
+  ]);
   if (n < list.length) return list[n];
   const k = n - list.length + 1, t = 1000 * Math.pow(2, k);
   return { text: `Sell ${t.toLocaleString('en')} things`, kind: 'sold', target: t, reward: 8000 * Math.pow(2, k) };
@@ -196,6 +233,11 @@ export function goalProgress(sw, g) {
     case 'shield': return sw.shield;
     case 'cannons': return sw.cannons.filter(Boolean).length;
     case 'raids': return sw.raids;
+    case 'chopped': return sw.chopped;
+    case 'fed': return sw.fed;
+    case 'axe': return sw.axe;
+    case 'huts': return sw.huts.filter(Boolean).length;
+    case 'nights': return sw.nights;
   }
   return 0;
 }
@@ -211,7 +253,7 @@ export function awayRate(sw, w) {
 }
 
 export function newWorld(w) {
-  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0};
+  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0, axe: 0, huts: [0, 0, 0], chopped: 0, fed: 0, nights: 0, fuel: 5};
 }
 export function newSave() {
   return { v: 2, world: 0, worlds: WORLDS.map((_, w) => newWorld(w)), muted: false, last: Date.now(), seenHelp: false };
@@ -237,6 +279,9 @@ export function loadSave(raw) {
       if (ow.rooms) { sw.rooms.west = !!ow.rooms.west; sw.rooms.kitchen = !!ow.rooms.kitchen; sw.rooms.south = !!ow.rooms.south; }
       sw.counter2 = sw.rooms.south; sw.cashier2 = sw.counter2 && !!ow.cashier2; sw.pile2 = num(ow.pile2);
       sw.shield = int(ow.shield, 0, SHIELD.length - 1); sw.zapped = int(ow.zapped, 0, 1e12); sw.raids = int(ow.raids, 0, 1e9);
+      sw.axe = int(ow.axe, 0, AXE.length - 1); sw.chopped = int(ow.chopped, 0, 1e12); sw.fed = int(ow.fed, 0, 1e12); sw.nights = int(ow.nights, 0, 1e9);
+      sw.fuel = ow.fuel === undefined ? 5 : Math.min(FIRE_MAX, num(ow.fuel));
+      for (let k = 0; k < HUTS; k++) sw.huts[k] = int(ow.huts && ow.huts[k], 0, 2);
       for (let k = 0; k < CANNONS; k++) sw.cannons[k] = int(ow.cannons && ow.cannons[k], 0, 2);
       if (Array.isArray(ow.recIn)) for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) sw.recIn[k][j] = int(ow.recIn[k] && ow.recIn[k][j], 0, 20);
       // a save from before the west wing: if lines 5 or 6 are already built there, open it

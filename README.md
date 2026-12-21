@@ -4,7 +4,7 @@ A cute 3D idle tycoon game for Jack and Ben, built with Claude from Kenney's fre
 
 **Play it at https://jonnymccormick-ops.github.io/tinyworks/** (once GitHub Pages is turned on).
 
-Tap a machine to make something, watch it ride the belt to the shop and turn into coins, then level up, hire helpers and buy boosts.
+Walk around a little shop: carry what the machines make to the counter, serve the queue, pick up the coins and spend them on floor squares. Each world plays differently.
 
 ## How it plays
 - Drag anywhere on the screen to walk (arrow keys or WASD on a computer).
@@ -17,7 +17,14 @@ Tap a machine to make something, watch it ride the belt to the shop and turn int
 - **Tastier food / Shinier rocks / Better tools** raise prices, and **Bigger shop** lets more customers queue.
 - **VIP customers** with a gold crown want two things and pay 3 times as much, but leave after 2 minutes. **Rush hour** brings customers twice as fast and they pay 1.5 times as much.
 - **Goals** at the top left: tap when green to collect a reward.
+- **Bigger rooms**: a west wing, a back kitchen with recipe stations, and a south hall with a **second counter** and its own queue and cashier.
+- **Events**: party orders, machines that jam (stand next to fix, or hire a mechanic) and golden items to grab.
 - Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**.
+
+## The three worlds
+- **Snack Factory**: the drive-through road and sneaky thieves who grab from the counter.
+- **Space Mine**: an alien field past a force field. Walk into aliens and your shield zaps them for **royal jelly**. Bigger shield, **laser troopers** who hunt aliens, three **laser cannons** (each with a double-laser upgrade) that beam jelly to the jelly tank, and **alien raids** on the counter.
+- **Survival Camp**: a forest past the fence. Stand next to a tree to chop logs (trees fall and grow back). Sharper axe, **lumberjacks**, three **woodcutter huts**, and a **campfire**: at night campers only come while it burns, pay 1.5 times as much, and a whole night with the fire lit pays a bonus.
 - A world with a cashier and at least one worker keeps earning while you are away (up to 4 hours).
 - Progress is saved on the device (localStorage, key `tinyworks-save-v2`).
 

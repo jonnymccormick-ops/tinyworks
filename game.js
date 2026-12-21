@@ -186,7 +186,7 @@ function worldModels(w) {
   const extra = {
     snack: [['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'box-small'], ['factory', 'box-large'], ['factory', 'cone'], ['shop', 'display-bread'], ['shop', 'display-fruit'], ['shop', 'shelf-boxes'], ['shop', 'freezers-standing'], ['shop', 'wall'], ['shop', 'wall-window'], ['shop', 'gacha-machine']],
     space: [['space', 'turret_single'], ['space', 'turret_double'], ['space', 'weapon_gun'], ['space', 'rock_largeA'], ['space', 'rocket_baseA'], ['space', 'rocket_fuelA'], ['space', 'rocket_sidesA'], ['space', 'rocket_topA'], ['space', 'platform_large'], ['space', 'crater'], ['space', 'craterLarge'], ['space', 'rock_largeB'], ['space', 'structure_detailed']],
-    camp: [['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tree-autumn'], ['camp', 'grass-large'], ['camp', 'fence'], ['camp', 'campfire-pit'], ['camp', 'rock-flat-grass'], ['camp', 'box-large']],
+    camp: [['camp', 'tool-axe'], ['camp', 'fence-doorway'], ['camp', 'tent-canvas'], ['camp', 'tree'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tree-autumn'], ['camp', 'grass-large'], ['camp', 'fence'], ['camp', 'campfire-pit'], ['camp', 'rock-flat-grass'], ['camp', 'box-large']],
   }[wd.id];
   return list.concat(extra).filter(([k]) => k !== 'proc');
 }
@@ -216,6 +216,7 @@ function glyph(c, kind, cx, cy, s) {
   else if (kind === 'tag') { c.beginPath(); c.moveTo(-26, -6); c.lineTo(-6, -26); c.lineTo(26, -26); c.lineTo(26, 6); c.lineTo(6, 26); c.closePath(); c.stroke(); c.beginPath(); c.arc(14, -14, 4, 0, 7); c.fill(); }
   else if (kind === 'shop') { c.beginPath(); c.moveTo(-28, -6); c.lineTo(-20, -24); c.lineTo(20, -24); c.lineTo(28, -6); c.closePath(); c.stroke(); c.strokeRect(-22, -6, 44, 30); c.strokeRect(-6, 6, 12, 18); }
   else if (kind === 'door') { c.strokeRect(-20, -28, 40, 56); c.beginPath(); c.arc(10, 2, 4, 0, 7); c.fill(); }
+  else if (kind === 'axe') { c.beginPath(); c.moveTo(-20, 28); c.lineTo(14, -20); c.stroke(); c.beginPath(); c.moveTo(4, -30); c.quadraticCurveTo(34, -30, 30, 0); c.lineTo(10, -14); c.closePath(); c.fill(); }
   else if (kind === 'shield') { c.beginPath(); c.moveTo(0, -28); c.lineTo(24, -18); c.quadraticCurveTo(24, 14, 0, 28); c.quadraticCurveTo(-24, 14, -24, -18); c.closePath(); c.stroke(); }
   else if (kind === 'laser') { c.fillRect(-26, 6, 30, 20); c.fillRect(-18, -6, 14, 14); c.fillRect(-6, -4, 24, 8); c.strokeStyle = '#ff3fa0'; c.lineWidth = 7; c.beginPath(); c.moveTo(22, 0); c.lineTo(40, 0); c.moveTo(24, -14); c.lineTo(36, -22); c.moveTo(24, 14); c.lineTo(36, 22); c.stroke(); }
   else if (kind === 'down') { c.beginPath(); c.moveTo(-18, -4); c.lineTo(0, 16); c.lineTo(18, -4); c.moveTo(0, 14); c.lineTo(0, -22); c.stroke(); }
@@ -249,7 +250,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
-  aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null;
+  aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
   for (const k in itemPool) delete itemPool[k];
   $('tags').innerHTML = '';
@@ -260,6 +261,7 @@ function buildWorld() {
   document.documentElement.style.setProperty('--sky1', '#' + new THREE.Color(wd.sky[0]).getHexString());
   document.documentElement.style.setProperty('--sky2', '#' + new THREE.Color(wd.sky[1]).getHexString());
   scene.getObjectByName('hemi').color.set(id === 'space' ? 0xc9b8ff : 0xffffff);
+  scene.getObjectByName('hemi').intensity = 1.6; scene.getObjectByName('sun').intensity = 2.4; view.classList.remove('night');
   scene.getObjectByName('hemi').groundColor.set(wd.ground);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: wd.ground }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground);
@@ -268,6 +270,7 @@ function buildWorld() {
   roomWalls = {}; roomFloors = {}; buildRooms();
   buildDecor(id);
   if (id === 'space') buildSpace();
+  if (id === 'camp') buildCamp();
   // counters
   counterStacks = [[], []]; pileGroups = [];
   buildCounter(0); if (s.counter2) buildCounter(1);
@@ -286,6 +289,7 @@ function buildWorld() {
   });
   // characters
   const hero = inst(wd.hero[0], wd.hero[1], 0.85);
+  if (id === 'camp') { const axe = inst('camp', 'tool-axe', 0.45); axe.position.set(0.2, hero.userData.h * 0.3, 0.05); axe.rotation.x = -0.5; hero.add(axe); }
   player = { o: add(hero, 0.6, 0, -0.6, 0), a: animated(hero), stack: [], incoming: 0, tick: 0, h: hero.userData.h };
   for (let k = 0; k < s.workers; k++) addWorker(false);
   if (s.cashier) addCashier(false);
@@ -336,10 +340,8 @@ function buildDecor(id) {
     add(inst('camp', 'signpost', 0.9), 2.3, 0, -3.1);
     add(inst('camp', 'barrel', 0.55), -7.7, 0, -3.6);
     add(inst('camp', 'box-large', 0.6), -7.8, 0, -4.4);
-    add(inst('camp', 'campfire-pit', 0.7), -7.6, 0, 3.0);
-    decor.fire = new THREE.PointLight(0xff9a3a, 4, 4); decor.fire.position.set(-7.6, 0.6, 3.0); root.add(decor.fire);
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 8), new THREE.MeshBasicMaterial({ color: 0xffb03a })); fl.position.set(-7.6, 0.3, 3.0); root.add(fl); decor.flame = fl;
-    [[-7.8, -5.4], [-8.4, 0.6], [-7.6, 5.0], [7.6, -5.6], [7.9, 5.4], [0.5, -10.6], [-3.5, -10.8], [3.5, 10.9], [-3.0, 10.7]].forEach(([x, z], k) => add(inst('camp', k % 2 ? 'tree-autumn' : 'tree', rnd(1.4, 2.0)), x, 0, z, rnd(0, 6)));
+    add(inst('camp', 'tent-canvas', 1.0), -7.9, 0, 3.0, 0.5);
+    [[-7.8, -5.4], [-8.4, 0.6], [-7.6, 5.0], [0.5, -10.6], [-3.5, -10.8], [3.5, 10.9], [-3.0, 10.7]].forEach(([x, z], k) => add(inst('camp', k % 2 ? 'tree-autumn' : 'tree', rnd(1.4, 2.0)), x, 0, z, rnd(0, 6)));
     for (let k = 0; k < 14; k++) add(inst('camp', 'grass-large', 0.5), rnd(-7.5, 7.5), 0, k % 2 ? rnd(-11, -10.2) : rnd(10.4, 11), rnd(0, 6));
     for (let x = -6.5; x <= 4.5; x += 1) add(inst('camp', 'fence', 1), x, 0, 10.3);
     add(inst('camp', 'rock-flat-grass', 0.9), -7.6, 0, -2.6);
@@ -362,7 +364,8 @@ function addWorker(pop) {
   const wd = W();
   const o = inst(wd.worker[0], wd.worker[1], 0.8);
   add(o, DROP.x - 0.6 - (workers.length % 4) * 0.4, 0, DROP.z + 0.8 + Math.floor(workers.length / 4) * 0.4);
-  if (wd.id === 'space') { const gun = inst('space', 'weapon_gun', 0.42); gun.position.set(0.17, o.userData.h * 0.42, 0.16); o.add(gun); }
+  if (wd.id === 'space' && workers.length % 2 === 0) { const gun = inst('space', 'weapon_gun', 0.42); gun.position.set(0.17, o.userData.h * 0.42, 0.16); o.add(gun); }
+  if (wd.id === 'camp' && workers.length % 2 === 0) { const axe = inst('camp', 'tool-axe', 0.45); axe.position.set(0.2, o.userData.h * 0.3, 0.05); axe.rotation.x = -0.5; o.add(axe); }
   const wk = { o, a: animated(o), stack: [], incoming: 0, tick: 0, state: 'idle', target: -1, wait: rnd(0.2, 1), h: o.userData.h };
   workers.push(wk);
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
@@ -490,7 +493,7 @@ function updatePlayer(dt) {
     const px = o.position.x, pz = o.position.z;
     o.position.x += inp.x * sp * dt; o.position.z += inp.z * sp * dt;
     collide(o.position);
-    if (isSpace() && (px < GATE.x) !== (o.position.x < GATE.x) && !(o.position.z > GATE.z0 + 0.15 && o.position.z < GATE.z1 - 0.15)) o.position.x = px; // the force field
+    if (hasField() && (px < GATE.x) !== (o.position.x < GATE.x) && !(o.position.z > GATE.z0 + 0.15 && o.position.z < GATE.z1 - 0.15)) o.position.x = px; // the force field
     if (!inRooms(o.position.x, o.position.z)) { if (inRooms(o.position.x, pz)) o.position.z = pz; else if (inRooms(px, o.position.z)) o.position.x = px; else { o.position.x = px; o.position.z = pz; } } faceTo(o, inp.x, inp.z, dt, 16); moveAnim(car, true, dt);
   } else moveAnim(car, false, dt);
   serveActions(car, dt, D.BAG[s.bag], true);
@@ -548,10 +551,10 @@ function collectPile(ci = 0) {
 // ---------- workers ----------
 function updateWorkers(dt) {
   const s = sw(), cap = D.workerCarry(s.bag), sp = 2.4;
-  workers.forEach((wk, idx) => { wk.hunter = isSpace() && idx % 2 === 0; });
+  workers.forEach((wk, idx) => { wk.hunter = hasField() && idx % 2 === 0; });
   for (const wk of workers) {
     if (wk.a) wk.a.mixer.update(dt);
-    if (wk.hunter) { updateTrooper(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
+    if (wk.hunter) { (isCamp() ? updateJack : updateTrooper)(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
     if (wk.state === 'idle') {
       moveAnim(wk, false, dt);
       wk.wait -= dt; if (wk.wait > 0) continue;
@@ -575,7 +578,7 @@ function updateWorkers(dt) {
 const tags = $('tags');
 const DRIVE_X = 6.0, DRIVE_Z0 = COUNTER.z, DRIVE_GAP = 1.7, MAX_CARS = 3;
 let cars = [], rush = { on: 0, next: 150 }, driveGroup = null;
-const exitOf = ci => ci === 0 && isSpace() ? { x: QX + 1.3, z: 12 } : CT[ci].exit;
+const exitOf = ci => ci === 0 && hasField() ? { x: QX + 1.3, z: 12 } : CT[ci].exit;
 function builtLines() { return sw().mach.map((l, i) => l ? i : -1).filter(i => i >= 0); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function makeWants(kind) {
@@ -664,7 +667,7 @@ function serveFront(c, dt) {
   const done = c.wants.every(w => w.got >= w.qty) && (c.landed || 0) >= wantTotal(c);
   if (done && (c.ci ? s.cashier2 || player.atCash2 : s.cashier || player.atCash)) {
     const base = c.wants.reduce((t, w) => t + w.qty * D.prod(S.world, w.p).price, 0);
-    const v = Math.round(base * D.PRICE_UP[s.price] * (c.vip ? D.VIP_MULT : 1) * (c.car ? D.CAR_MULT : 1) * (c.party ? D.PARTY_MULT : 1) * (rush.on > 0 ? D.RUSH_MULT : 1));
+    const v = Math.round(base * D.PRICE_UP[s.price] * (c.vip ? D.VIP_MULT : 1) * (c.car ? D.CAR_MULT : 1) * (c.party ? D.PARTY_MULT : 1) * (rush.on > 0 ? D.RUSH_MULT : 1) * campMult());
     c.wants.forEach(w => { s.soldBy[w.p] += w.qty; });
     s.sold += wantTotal(c); if (c.vip) s.vip++; if (c.car) s.cars++; if (c.party) { s.parties++; const cc = toScreen(c.o.position); confetti(cc.x, cc.y, 40); }
     c.state = 'leave'; c.value = v;
@@ -689,7 +692,7 @@ function updateCustomers(dt) {
   const rate = shop.rate * (rush.on > 0 ? 2 : 1);
   spawnT -= dt;
   const waiting = customers.filter(c => c.state !== 'leave').length;
-  if (spawnT <= 0 && waiting < shop.q) { spawnCustomer(); spawnT = rnd(2.2, 4.2) * (s.cashier ? 0.8 : 1) / (1 + 0.2 * (s.mach.filter(Boolean).length - 1) + 0.15 * s.workers) / rate; }
+  if (spawnT <= 0 && waiting < shop.q && !campClosed()) { spawnCustomer(); spawnT = rnd(2.2, 4.2) * (s.cashier ? 0.8 : 1) / (1 + 0.2 * (s.mach.filter(Boolean).length - 1) + 0.15 * s.workers) / rate; }
   if (s.drive && W().id === 'snack') {
     carT -= dt;
     if (carT <= 0 && cars.filter(c => c.state !== 'leave').length < MAX_CARS) { spawnCar(); carT = rnd(8, 14) / rate; }
@@ -733,7 +736,7 @@ function updateCustomers(dt) {
     placeTag(c, 1.6);
   }
   const rb = $('rush');
-  if (rush.on > 0) { rb.textContent = `Rush hour! Customers pay more · ${Math.ceil(rush.on)}s`; rb.classList.add('on'); } else rb.classList.remove('on');
+  if (rush.on > 0) { rb.textContent = `Rush hour! Customers pay more · ${Math.ceil(rush.on)}s`; rb.classList.add('on'); } else if (!(isCamp() && night.on)) rb.classList.remove('on');
 }
 let carT = 3;
 function payToPile(v, big, ci = 0) {
@@ -847,11 +850,11 @@ function padDefs() {
     out.push({ id: `m${i}`, x, z: z + 0.2, cost: wd.lines[i].build, label: wd.lines[i].name, icon: wd.lines[i].icon, big: true, done: () => { s.mach[i] = 1; refreshMachines(); play('unlock'); } });
   }
   if (s.sold >= 3) s.mach.forEach((lvl, i) => {
-    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
+    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].chop ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
   });
   if (s.sold >= 5 && s.bag < D.BAG.length - 1) out.push({ id: `bag-${s.bag}`, x: GPAD.bag[0], z: GPAD.bag[1], cost: D.bagCost(s.bag), label: `Carry ${D.BAG[s.bag + 1]}`, glyph: 'bag', done: () => { s.bag++; play('boost'); } });
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
-  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id === 'space' ? (s.workers ? `Trooper ${s.workers + 1}` : 'Laser trooper') : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
+  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 ? 'Helper' : wd.id === 'space' ? 'Laser trooper' : 'Lumberjack') : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
   if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && lvl && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
   if (wd.id === 'space') {
@@ -859,6 +862,13 @@ function padDefs() {
     CANNON_AT.forEach(([x, z], k) => {
       if (!s.cannons[k] && (k ? s.cannons[k - 1] : s.sold >= 10)) out.push({ id: `can${k}`, x, z, cost: D.cannonCost(k, 0), label: 'Laser cannon', glyph: 'laser', big: true, done: () => { s.cannons[k] = 1; buildCannons(); play('unlock'); } });
       if (s.cannons[k] === 1 && s.sold >= 40) out.push({ id: `can${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.cannonCost(k, 1), label: 'Double laser', glyph: 'laser', done: () => { s.cannons[k] = 2; buildCannons(); play('boost'); } });
+    });
+  }
+  if (wd.id === 'camp') {
+    if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: 'Sharper axe', glyph: 'axe', done: () => { s.axe++; play('boost'); } });
+    HUT_AT.forEach(([x, z], k) => {
+      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: 'Woodcutter hut', icon: 'tent', big: true, done: () => { s.huts[k] = 1; buildHuts(); play('unlock'); } });
+      if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
     });
   }
   if (wd.id === 'snack' && built >= 3 && !s.drive) out.push({ id: 'drive', x: GPAD.drive[0], z: GPAD.drive[1], cost: D.DRIVE_COST, label: 'Drive-through', glyph: 'car', big: true, done: () => { s.drive = true; buildDrive(); play('unlock'); } });
@@ -916,7 +926,7 @@ function updateMachines(dt) {
     if (!lvl) return;
     m.sign.rotation.y += dt * 1.2; m.sign.position.y = (m.src.userData.h || 1.2) + 0.45 + Math.sin(gameT * 2 + i) * 0.06;
     let sy = 1, sxz = 1;
-    const rec = i >= 6, ready = rec ? s.recIn[i - 6][0] > 0 && s.recIn[i - 6][1] > 0 : !broken[i] && !D.prod(w, i).aliens;
+    const rec = i >= 6, ready = rec ? s.recIn[i - 6][0] > 0 && s.recIn[i - 6][1] > 0 : !broken[i] && !D.prod(w, i).wild;
     if (ready && s.tray[i] < D.trayCap(lvl)) {
       m.t += dt;
       if (m.t >= (rec ? D.prod(w, i).make : D.makeTime(w, i, lvl))) {
@@ -942,6 +952,7 @@ function pickGoal() {
   const front = customers.find(c => c.state !== 'leave' && !c.ci);
   const near = (x, z) => dist2(car.o.position, x, z) < 1.2;
   const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
+  if (isCamp() && s.sold >= 3 && s.fuel <= 2 && (night.on || car.stack.includes(0))) return { x: FIRE.x, z: FIRE.z, msg: car.stack.includes(0) ? 'Put logs on the campfire' : 'The campfire is going out! Chop some logs for it', always: night.on };
   if (raider) return { x: raider.o.position.x, z: raider.o.position.z, msg: 'An alien is eating your stock! Walk into it to zap it', always: true };
   if (thief && thief.state !== 'caught') return { x: thief.o.position.x, z: thief.o.position.z, msg: 'Catch the thief!', always: true };
   const bk = Object.keys(broken)[0]; if (bk !== undefined && !(mechanic)) return { x: SLOTS[bk][0], z: SLOTS[bk][1], msg: 'A machine is jammed. Stand next to it to fix it', always: true };
@@ -956,6 +967,10 @@ function pickGoal() {
   if (!car.full) {
     let best = -1, bc = 0; s.tray.forEach((n, i) => { if (s.mach[i] && n > bc) { bc = n; best = i; } });
     if (best >= 0) { const tr = TRAY(best); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: s.sold < 3 ? `Walk to the ${D.prod(S.world, best).name.toLowerCase()} to pick them up` : '' }; }
+    if (isCamp()) {
+      const t = standingTree(car.o.position.x, car.o.position.z, 40);
+      if (t) return dist2(car.o.position, t.x, t.z) < 1.8 ? null : { x: t.x, z: t.z, msg: s.chopped < 5 ? 'Stand next to a tree to chop it' : '' };
+    }
     if (isSpace()) {
       let gj = null, gd = 1e9; for (const g of gjelly) { const d = dist2(car.o.position, g.o.position.x, g.o.position.z); if (d < gd) { gd = d; gj = g; } }
       if (gj) return { x: gj.o.position.x, z: gj.o.position.z, msg: 'Walk over the royal jelly to pick it up' };
@@ -1010,14 +1025,14 @@ $('goal').addEventListener('click', () => {
 let roomWalls = {}, roomFloors = {};
 const roomOpen = id => id === 'shop' || !!sw().rooms[id];
 function inRooms(x, z) {
-  if (isSpace() && inField(x, z)) return true;
+  if (hasField() && inField(x, z)) return true;
   for (const id in D.ROOMS) { if (!roomOpen(id)) continue; const r = D.ROOMS[id]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true; }
   return false;
 }
 function openBounds() {
   const b = { x0: 99, x1: -99, z0: 99, z1: -99 };
   for (const id in D.ROOMS) if (roomOpen(id)) { const r = D.ROOMS[id]; b.x0 = Math.min(b.x0, r.x0); b.x1 = Math.max(b.x1, r.x1); b.z0 = Math.min(b.z0, r.z0); b.z1 = Math.max(b.z1, r.z1); }
-  if (isSpace()) { b.x1 = Math.max(b.x1, FIELD.x1); b.z0 = Math.min(b.z0, FIELD.z0); b.z1 = Math.max(b.z1, FIELD.z1); }
+  if (hasField()) { b.x1 = Math.max(b.x1, FIELD.x1); b.z0 = Math.min(b.z0, FIELD.z0); b.z1 = Math.max(b.z1, FIELD.z1); }
   return b;
 }
 function buildRooms() {
@@ -1121,7 +1136,7 @@ function updateEvents(dt) {
     brkT -= dt;
     if (brkT <= 0) {
       brkT = rnd(70, 120);
-      const ok = builtLines().filter(i => i < 6 && !broken[i] && !D.prod(w, i).aliens);
+      const ok = builtLines().filter(i => i < 6 && !broken[i] && !D.prod(w, i).wild);
       if (ok.length) { const i = pick(ok); broken[i] = { fix: 0, puff: 0, tag: null }; play('clink', { rate: 0.6 }); }
     }
   }
@@ -1153,7 +1168,7 @@ function updateEvents(dt) {
   }
   // thieves
   const stockTotal = s.stock.reduce((a, b) => a + b, 0);
-  if (!thief && W().id !== 'space' && s.sold >= 25 && stockTotal >= 3) { thiefT -= dt; if (thiefT <= 0) { spawnThief(); thiefT = rnd(90, 150); } }
+  if (!thief && W().id === 'snack' && s.sold >= 25 && stockTotal >= 3) { thiefT -= dt; if (thiefT <= 0) { spawnThief(); thiefT = rnd(90, 150); } }
   if (thief) updateThief(dt);
   // golden items
   for (let k = golds.length - 1; k >= 0; k--) {
@@ -1467,6 +1482,178 @@ function updateTrooper(wk, dt, cap, idx) {
   walkVia(wk, GATE.x + 1.2, GATE.cz - 1 + (idx % 4) * 0.6, 2.2, dt);
 }
 
+// ---------- Survival Camp: the forest, chopping, woodcutter huts and the campfire at night ----------
+const isCamp = () => W().id === 'camp';
+const hasField = () => W().id !== 'snack';
+const TREES_AT = [[9.4, -5.3], [11.9, -4.9], [13.7, -3.2], [10.9, -2.0], [13.2, -0.4], [9.9, 0.9], [12.4, 2.2], [9.2, 4.1], [11.5, 5.0], [13.8, 4.6], [7.6, 5.6]];
+const HUT_AT = [[8.3, 2.3], [12.0, -1.1], [10.8, 3.5]];
+const FIRE = { x: 7.9, z: -2.5 };
+let trees = [], huts = [], fireObj = null, night = { t: 0, on: false, lit: true, fade: 0 }, fireTag = null;
+function buildCamp() {
+  trees = []; huts = []; night = { t: rnd(40, 70), on: false, lit: true, fade: 0 }; fireTag = null;
+  const wd = W();
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.x1 - FIELD.x0, FIELD.z1 - FIELD.z0), new THREE.MeshLambertMaterial({ color: new THREE.Color(wd.ground).multiplyScalar(0.86) }));
+  fg.rotation.x = -Math.PI / 2; fg.position.set((FIELD.x0 + FIELD.x1) / 2, 0.003, (FIELD.z0 + FIELD.z1) / 2); fg.receiveShadow = true; root.add(fg);
+  // a wooden fence with a gate in it
+  for (let z = FIELD.z0 + 0.5; z < FIELD.z1 - 0.4; z += 1) if (z + 0.5 < GATE.z0 || z - 0.5 > GATE.z1) add(inst('camp', 'fence', 1), GATE.x, 0, z, Math.PI / 2);
+  add(inst('camp', 'fence-doorway', GATE.z1 - GATE.z0 - 0.4), GATE.x, 0, GATE.cz, Math.PI / 2);
+  for (let k = 0; k < 10; k++) add(inst('camp', 'grass-large', 0.45), rnd(FIELD.x0 + 0.6, FIELD.x1), 0, rnd(FIELD.z0, FIELD.z1), rnd(0, 6));
+  TREES_AT.forEach(([x, z], k) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const o = inst('camp', k % 3 === 1 ? 'tree-autumn' : 'tree', rnd(1.7, 2.1)); o.rotation.y = rnd(0, 6); g.add(o);
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 10), new THREE.MeshLambertMaterial({ color: 0x9a6a3e })); stump.position.y = 0.11; stump.visible = false; g.add(stump);
+    trees.push({ g, o, stump, x, z, logs: D.TREE_LOGS, down: 0, shake: 0, chop: 0, grow: 1 });
+  });
+  // the big campfire
+  const fg2 = new THREE.Group(); fg2.position.set(FIRE.x, 0, FIRE.z); root.add(fg2);
+  fg2.add(inst('camp', 'campfire-pit', 1.2));
+  const flames = [];
+  for (const [dx, dz, h, c] of [[0, 0, 0.9, 0xff8a2a], [0.12, 0.08, 0.6, 0xffc83d], [-0.12, -0.06, 0.55, 0xffd85c]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, h, 10), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.92 })); f.position.set(dx, 0.25 + h / 2, dz); fg2.add(f); flames.push(f); }
+  const light = new THREE.PointLight(0xff9a3a, 0, 9); light.position.y = 1.1; fg2.add(light);
+  fireObj = { g: fg2, flames, light, burn: 0, feed: 0 };
+  buildHuts();
+}
+function buildHuts() {
+  for (const h of huts) root.remove(h.g);
+  huts = [];
+  const s = sw();
+  HUT_AT.forEach(([x, z], k) => {
+    const lvl = s.huts[k]; if (!lvl) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const tent = inst('camp', lvl > 1 ? 'structure-canvas' : 'tent-canvas', lvl > 1 ? 1.4 : 1.1); g.add(tent);
+    const axe = inst('camp', 'tool-axe', 0.5); axe.position.set(0.55, 0, 0.45); axe.rotation.z = 0.4; g.add(axe);
+    huts.push({ g, axe, k, x, z, t: rnd(0, 1), reveal: 0, swing: 0 });
+  });
+}
+function standingTree(x, z, maxD) {
+  let best = null, bd = maxD * maxD;
+  for (const t of trees) { if (t.logs <= 0) continue; const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < bd) { bd = d; best = t; } }
+  return best;
+}
+// one log comes off a tree; it falls over when its logs are gone
+function chopLog(t) {
+  const s = sw(); t.logs--; t.shake = 1; s.chopped++;
+  if (t.logs <= 0) { t.down = D.treeRegrow(Math.max(1, s.mach[0])); t.grow = 0; play('chop', { rate: 0.7 }); }
+  return new THREE.Vector3(t.x, 1.0, t.z);
+}
+function addToFire(car, isPlayer) {
+  const s = sw();
+  if (s.fuel > D.FIRE_MAX - 1 || dist2(car.o.position, FIRE.x, FIRE.z) > 1.6) return false;
+  const idx = car.stack.lastIndexOf(0); if (idx < 0) return false;
+  car.stack.splice(idx, 1); s.fuel = Math.min(D.FIRE_MAX, s.fuel + 1); s.fed++;
+  fly(0, stackTop(car), () => new THREE.Vector3(FIRE.x, 0.3, FIRE.z), 0.25, 'fire', null);
+  if (isPlayer) play('tap', { gap: 40, rate: 0.8 });
+  return true;
+}
+function updateCamp(dt) {
+  const s = sw(), pp = player.o.position;
+  // trees: shaking, falling over and growing back
+  for (const t of trees) {
+    if (t.logs <= 0) {
+      t.down -= dt;
+      t.o.visible = t.down <= 0; t.stump.visible = t.down > 0;
+      if (t.down <= 0) { t.logs = D.TREE_LOGS; t.grow = 0.01; }
+    }
+    if (t.grow < 1 && t.logs > 0) { t.grow = Math.min(1, t.grow + dt * 1.2); const e = easeBack(t.grow); t.o.scale.setScalar(Math.max(0.01, e)); }
+    t.shake = Math.max(0, t.shake - dt * 4); t.o.rotation.z = Math.sin(gameT * 40) * 0.06 * t.shake;
+  }
+  // you chop the tree you stand next to
+  if (!player.stack.length || player.stack.length + player.incoming < D.BAG[s.bag]) {
+    const t = standingTree(pp.x, pp.z, 1.35);
+    if (t && player.stack.length + player.incoming < D.BAG[s.bag]) {
+      t.chop += dt / D.AXE[s.axe]; t.shake = Math.max(t.shake, 0.4);
+      if (t.chop >= 1) {
+        t.chop = 0; const from = chopLog(t);
+        player.incoming++; fly(0, from, () => stackTop(player), 0.3, 'stack', () => { player.incoming--; player.stack.push(0); });
+        play('chop', { gap: 90, rate: rnd(0.9, 1.15) });
+      }
+    }
+  }
+  // feeding the fire
+  fireObj.feed -= dt;
+  if (fireObj.feed <= 0 && addToFire(player, true)) fireObj.feed = 0.15;
+  // the fire burns down, faster at night
+  if (s.sold >= 3 || night.on) {
+    fireObj.burn += dt;
+    const per = night.on ? D.FIRE_BURN.night : D.FIRE_BURN.day;
+    if (fireObj.burn >= per) { fireObj.burn = 0; s.fuel = Math.max(0, s.fuel - 1); }
+  }
+  const f = s.fuel / D.FIRE_MAX;
+  fireObj.flames.forEach((fl, k) => { fl.visible = s.fuel > 0; fl.scale.set(0.6 + f * 0.6, (0.5 + f * 0.8) * (0.85 + Math.random() * 0.3), 0.6 + f * 0.6); });
+  fireObj.light.intensity = s.fuel > 0 ? (2 + f * 6) * (night.on ? 1.6 : 0.6) + Math.random() * 0.6 : 0;
+  // day and night
+  if (s.sold >= 10) {
+    night.t -= dt;
+    if (night.t <= 0) {
+      if (!night.on) { night.on = true; night.t = D.NIGHT_LEN; night.lit = s.fuel > 0; play('world', { rate: 0.7 }); const c = centre(); floatText(c.x, c.y - 60, 'Night time!', true); }
+      else {
+        night.on = false; night.t = D.DAY_LEN;
+        if (night.lit) { s.nights++; const v = Math.round(40 * Math.pow(1.6, Math.min(12, s.nights))); s.coins += v; const c = centre(); floatText(c.x, c.y - 60, `Cosy night! +${D.fmt(v)}`, true); flyCoins(c.x, c.y, 8); play('gift'); refreshPads(); }
+        else { const c = centre(); floatText(c.x, c.y - 60, 'Morning!', true); }
+      }
+    }
+    if (night.on && s.fuel <= 0) night.lit = false;
+  }
+  night.fade = clamp(night.fade + (night.on ? dt : -dt) * 0.8, 0, 1);
+  const hemi = scene.getObjectByName('hemi'), sun = scene.getObjectByName('sun');
+  hemi.intensity = 1.6 - night.fade * 1.05; sun.intensity = 2.4 - night.fade * 2.0;
+  hemi.color.setRGB(1 - night.fade * 0.45, 1 - night.fade * 0.35, 1);
+  view.classList.toggle('night', night.fade > 0.5);
+  const nb = $('rush');
+  if (night.on) { nb.textContent = s.fuel > 0 ? `Night time! Campers pay more while the fire burns · ${Math.ceil(night.t)}s` : 'The fire is out! Put logs on it so campers come back'; nb.classList.add('on'); }
+  // a tag over the fire
+  if (!fireTag) { fireTag = document.createElement('div'); fireTag.className = 'tag'; tags.appendChild(fireTag); }
+  const low = s.fuel <= 2;
+  fireTag.className = 'tag' + (low ? ' sad' : '');
+  fireTag.innerHTML = `<img src="./icons/campfire-pit.png" alt=""><span>${low ? (s.fuel ? 'Add logs!' : 'Fire is out!') : `${Math.ceil(s.fuel)}/${D.FIRE_MAX}`}</span>`;
+  const at = toScreen(new THREE.Vector3(FIRE.x, 1.7, FIRE.z)), r = view.getBoundingClientRect();
+  fireTag.style.transform = `translate(${at.x - r.left}px,${at.y - r.top}px) translate(-50%,-100%)`;
+  // woodcutter huts chop the nearest tree and send the logs to the log pile
+  for (const h of huts) {
+    const lv = s.huts[h.k]; h.t -= dt;
+    if (h.reveal < 1) { h.reveal = Math.min(1, h.reveal + dt * 1.6); h.g.scale.setScalar(Math.max(0.01, easeBack(h.reveal))); }
+    h.swing = Math.max(0, h.swing - dt * 3); h.axe.rotation.z = 0.4 + Math.sin(h.swing * Math.PI) * 1.2;
+    if (h.t > 0) continue;
+    h.t = D.HUT_RATE[lv];
+    const t = standingTree(h.x, h.z, 5);
+    if (!t || s.tray[0] >= D.trayCap(s.mach[0])) continue;
+    const from = chopLog(t); h.swing = 1; s.tray[0]++;
+    const tr = TRAY(0); fly(0, from, () => new THREE.Vector3(tr.x, 0.2, tr.z), 1.0, 'tray', () => syncTray(0));
+    if (dist2(pp, h.x, h.z) < 49) play('chop', { gap: 150, vol: 0.5, rate: 1.2 });
+  }
+}
+// customers only come at night if the campfire is burning
+const campClosed = () => isCamp() && night.on && sw().fuel <= 0;
+const campMult = () => isCamp() && night.on && sw().fuel > 0 ? D.NIGHT_MULT : 1;
+// a lumberjack: chops trees, keeps the fire going and takes logs to the counter
+function updateJack(wk, dt, cap, idx) {
+  const s = sw(), p = wk.o.position;
+  if (wk.state === 'toFire') {
+    if (walkVia(wk, FIRE.x - 0.7, FIRE.z + 0.6, 2.6, dt)) { wk.tick -= dt; if (wk.tick <= 0) { wk.tick = 0.15; if (!addToFire(wk, false)) wk.state = wk.stack.length ? 'toCounter' : 'chop'; } }
+    return;
+  }
+  if (wk.state === 'toCounter') {
+    const dp = CT[s.counter2 ? wk.ci || 0 : 0].drop;
+    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'chop'; wk.ci = s.counter2 ? (wk.ci ? 0 : 1) : 0; } }
+    return;
+  }
+  wk.state = 'chop';
+  if (s.fuel <= 3 && wk.stack.includes(0)) { wk.state = 'toFire'; return; }
+  if (wk.stack.length + wk.incoming >= cap) { wk.state = s.fuel <= 5 ? 'toFire' : 'toCounter'; return; }
+  const t = (wk.tree && wk.tree.logs > 0) ? wk.tree : standingTree(p.x, p.z, 30);
+  wk.tree = t;
+  if (!t) { if (wk.stack.length) wk.state = 'toCounter'; else moveAnim(wk, false, dt); return; }
+  const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1;
+  if (d > 1.0) { walkVia(wk, t.x + dx / d * 0.85, t.z + dz / d * 0.85, 2.6, dt); return; }
+  faceTo(wk.o, t.x - p.x, t.z - p.z, dt, 10); moveAnim(wk, false, dt);
+  t.chop += dt / D.JACK_CHOP; t.shake = Math.max(t.shake, 0.4);
+  if (t.chop >= 1) {
+    t.chop = 0; const from = chopLog(t);
+    wk.incoming++; fly(0, from, () => stackTop(wk), 0.3, 'stack', () => { wk.incoming--; wk.stack.push(0); });
+    if (dist2(player.o.position, p.x, p.z) < 49) play('chop', { gap: 150, vol: 0.5 });
+  }
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -1478,6 +1665,7 @@ function frame(now) {
   if (cashierObj && cashierObj.a) cashierObj.a.mixer.update(dt);
   if (cashier2Obj && cashier2Obj.a) cashier2Obj.a.mixer.update(dt);
   if (isSpace()) updateSpace(dt);
+  if (isCamp()) updateCamp(dt);
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
   renderer.render(scene, camera);
@@ -1585,18 +1773,18 @@ function showWorlds() {
 const INTRO = {
   snack: 'Make snacks, carry them to the counter and sell them. Watch out for sneaky thieves!',
   space: 'Aliens live in the craters past the blue force field. Walk into them and your shield zaps them for royal jelly. Sell the jelly, then hire laser troopers and build laser cannons.',
-  camp: 'Same job, new things to sell.',
+  camp: 'Chop trees in the forest for logs and sell them. When night falls, keep the campfire burning so campers keep coming.',
 };
 const HELP_EXTRA = {
   snack: '<li><b>Drive-through</b> cars buy lots at once. Catch <b>thieves</b> by running into them.</li>',
   space: '<li><b>Walk into the aliens</b> past the blue force field. Your shield zaps them and they drop <b>royal jelly</b>. A bigger shield zaps faster.</li><li><b>Laser troopers</b> hunt aliens and bring the jelly back. <b>Laser cannons</b> zap aliens near them and beam the jelly to the jelly tank.</li><li>If an alien <b>raids</b> your counter, run over and zap it!</li>',
-  camp: '',
+  camp: '<li><b>Stand next to a tree</b> in the forest to chop it for logs. A sharper axe chops faster.</li><li><b>At night</b> campers only come while the <b>campfire</b> burns, and they pay more. Walk to it with logs to add them. Keep it going all night for a bonus.</li><li><b>Lumberjacks</b> chop trees and keep the fire going. <b>Woodcutter huts</b> chop trees nearby and send the logs to the log pile.</li>',
 };
 function showHelp() {
   const wd = W(), first = wd.lines[0].name.toLowerCase();
   showModal(`<h2>How to play</h2><ol>
     <li><b>Move</b>: drag anywhere on the screen (or use the arrow keys).</li>
-    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
+    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'camp' ? '<b>Chop trees</b> for logs, and <b>walk to a machine</b> to pick up what it makes' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
     <li><b>Walk to the orange Drop mat</b> to put them on the counter.</li>
     <li>Customers take what they want. <b>Stand on the green Serve mat</b> so they can pay.</li>
     <li><b>Pick up the coins</b> next to the counter.</li>
@@ -1663,6 +1851,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);
