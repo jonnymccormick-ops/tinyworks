@@ -55,7 +55,7 @@ export const WORLDS = [
     id: 'camp', name: 'Survival Camp', coin: 'gold',
     sky: [0xbfe8ff, 0xd8f5c8], ground: 0x8fcf6a, floor: 0xd9c08f, counterColor: 0xb7794a,
     register: ['camp', 'chest'], hero: ['chars', 'character-male-c'], worker: ['chars', 'character-worker'], cashier: ['chars', 'character-knight'],
-    customers: ['character-raider', 'character-soldier', 'character-female-d', 'character-male-a', 'character-female-b'], customerKit: 'chars',
+    customers: ['character-soldier', 'character-female-d', 'character-male-a', 'character-female-b'], customerKit: 'chars',
     lines: lines([
       { name: 'Logs', item: ['camp', 'resource-wood'], src: ['camp', 'resource-wood'], icon: 'resource-wood', chop: true, wild: true, price: 3 },
       { name: 'Stones', item: ['camp', 'resource-stone'], src: ['camp', 'rock-a'], icon: 'resource-stone' },

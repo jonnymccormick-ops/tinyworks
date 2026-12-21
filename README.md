@@ -10,9 +10,9 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - Drag anywhere on the screen to walk (arrow keys or WASD on a computer).
 - Walk up to a machine to pick up what it makes; it stacks up in your arms.
 - Walk to the orange **Drop** mat to put it on the counter. Customers queue up and take what they want.
-- Stand on the green **Serve** mat so they can pay, then pick up the coins by the counter.
-- Stand on a square to spend coins on it: new machines, faster machines, carrying more, running shoes, up to 8 workers who carry for you (the square appears after your first 5 sales), and a cashier who serves for you.
-- **Belts** (after 15 sales) carry from a machine to the counter by themselves.
+- Stand on the green **Serve** mat so they can pay, then walk onto the yellow **Money** mat to pick up the coins. They pile up on your back.
+- Stand still on a square to spend the coins on your back (a quick walk across one spends nothing; a square takes about 4 seconds to fill): new machines, faster machines, carrying more, running shoes, up to 8 workers who carry for you (the square appears after your first 5 sales), and a cashier who serves for you.
+- **Belts** (after 15 sales) carry from a machine to the counter by themselves, and to the second counter too once it's open. Helpers take things to whichever counter has less.
 - **Drive-through** (after 3 machines): cars queue on the road and buy several things at once for 1.5 times the price.
 - **Tastier food / Shinier rocks / Better tools** raise prices, and **Bigger shop** lets more customers queue.
 - **VIP customers** with a gold crown want two things and pay 3 times as much, but leave after 2 minutes. **Rush hour** brings customers twice as fast and they pay 1.5 times as much.
@@ -22,7 +22,7 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**.
 
 ## The three worlds
-- **Snack Factory**: the drive-through road and sneaky thieves who grab from the counter.
+- **Snack Factory**: the drive-through road and sneaky thieves (up to 3 at once) who grab from the counter. Thieves raid the Survival Camp too.
 - **Space Mine**: an alien field past a force field. Walk into aliens and your shield zaps them for **royal jelly**. Bigger shield, **laser troopers** who hunt aliens, three **laser cannons** (each with a double-laser upgrade) that beam jelly to the jelly tank, and **alien raids** on the counter.
 - **Survival Camp**: a forest past the fence. Stand next to a tree to chop logs (trees fall and grow back). Sharper axe, **lumberjacks**, three **woodcutter huts**, and a **campfire**: at night campers only come while it burns, pay 1.5 times as much, and a whole night with the fire lit pays a bonus.
 - A world with a cashier and at least one worker keeps earning while you are away (up to 4 hours).

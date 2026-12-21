@@ -28,6 +28,8 @@ const CT = [
   { x: 0.6, z: 7.7, w: 2.8, d: 1.0, drop: { x: -1.35, z: 7.7 }, cash: { x: 0.8, z: 6.55 }, pile: { x: -0.75, z: 8.9 }, qx: 1.6, qz0: 8.85, exit: { x: -9.5, z: 9.9 }, spawn: { x: 1.6, z: 13 } },
 ];
 const stockArr = ci => ci ? sw().stock2 : sw().stock;
+// which counter should get more of product p: the one with less of it (taking turns when equal)
+function pickCi(p, last) { const s = sw(); if (!s.counter2) return 0; if (s.stock2[p] !== s.stock[p]) return s.stock2[p] < s.stock[p] ? 1 : 0; return last ? 0 : 1; }
 const activeCounters = () => sw().counter2 ? [0, 1] : [0];
 const GPAD = { bag: [-3.9, 4.75], spd: [-2.3, 4.75], wk: [-0.7, 4.75], cash: [0.9, 4.75], world: [2.9, 4.7], west: [-3.95, 0.05], kitchen: [0.9, -4.6], drive: [2.7, 1.3], price: [1.6, 3.0], shop: [3.5, 3.0] };
 const BELTPAD = k => ({ x: TRAY(k).x, z: TRAY(k).z + 1.0 });
@@ -356,6 +358,7 @@ function buildCounter(ci) {
   add(inst(wd.register[0], wd.register[1], 0.65), c.x + 1.0, 0.83, c.z, Math.PI);
   makeMat(c.drop.x, c.drop.z, 1.2, 1.0, '#ff8a3c', 'Drop', 'down');
   makeMat(c.cash.x, c.cash.z, 1.2, 1.0, '#2fbf71', 'Serve', 'coin');
+  makeMat(c.pile.x, c.pile.z, 1.25, 1.25, '#f0a81c', 'Money', 'coin');
   counterStacks[ci] = []; for (let i = 0; i < D.NP; i++) counterStacks[ci].push([]);
   pileGroups[ci] = new THREE.Group(); pileGroups[ci].position.set(c.pile.x, 0, c.pile.z); root.add(pileGroups[ci]);
   if (ci === 1 && W().id === 'camp') add(inst('camp', 'structure-canvas', 1.6), c.x, 0, c.z - 0.15);
@@ -494,14 +497,14 @@ function updatePlayer(dt) {
     o.position.x += inp.x * sp * dt; o.position.z += inp.z * sp * dt;
     collide(o.position);
     if (hasField() && (px < GATE.x) !== (o.position.x < GATE.x) && !(o.position.z > GATE.z0 + 0.15 && o.position.z < GATE.z1 - 0.15)) o.position.x = px; // the force field
-    if (!inRooms(o.position.x, o.position.z)) { if (inRooms(o.position.x, pz)) o.position.z = pz; else if (inRooms(px, o.position.z)) o.position.x = px; else { o.position.x = px; o.position.z = pz; } } faceTo(o, inp.x, inp.z, dt, 16); moveAnim(car, true, dt);
-  } else moveAnim(car, false, dt);
+    if (!inRooms(o.position.x, o.position.z)) { if (inRooms(o.position.x, pz)) o.position.z = pz; else if (inRooms(px, o.position.z)) o.position.x = px; else { o.position.x = px; o.position.z = pz; } } faceTo(o, inp.x, inp.z, dt, 16); moveAnim(car, true, dt); car.moving = true;
+  } else { moveAnim(car, false, dt); car.moving = false; }
   serveActions(car, dt, D.BAG[s.bag], true);
   // paying on squares
   for (const id in pads) {
     const pad = pads[id], d = pad.def, half = (d.big ? 0.75 : 0.55) + 0.1;
-    if (Math.abs(o.position.x - d.x) < half && Math.abs(o.position.z - d.z) < half) { if (pad.armed) payPad(pad, dt); }
-    else pad.armed = true; // a new square only takes money once you've stepped onto it
+    if (Math.abs(o.position.x - d.x) < half && Math.abs(o.position.z - d.z) < half) { if (pad.armed) { pad.hold = (pad.hold || 0) + dt; if (pad.hold >= PAD_WAIT) payPad(pad, dt); } }
+    else { pad.armed = true; pad.hold = 0; } // a new square only takes money once you've stepped onto it
   }
   // scoop up money
   for (const ci of activeCounters()) { const c = CT[ci]; if ((ci ? s.pile2 : s.pile) > 0 && dist2(o.position, c.pile.x, c.pile.z) < 0.9) collectPile(ci); }
@@ -537,12 +540,30 @@ function serveActions(car, dt, cap, isPlayer) {
     car.tick = 0.07;
   }
 }
+// coins you carry stack up on your back; that's the money you spend on squares
+const backCoinGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.07, 18), coinMatDark = new THREE.MeshLambertMaterial({ color: 0xe0a21b });
+function backCoins(v) { return v <= 0 ? 0 : Math.min(44, Math.ceil(Math.log(1 + v) / Math.log(1.32))); }
+function backTop() { const o = player.o, fx = Math.sin(o.rotation.y), fz = Math.cos(o.rotation.y), n = player.cash ? player.cash.children.length : 0; return new THREE.Vector3(o.position.x - fx * 0.36, (player.h || 0.8) * 0.4 + Math.min(n, 22) * 0.07, o.position.z - fz * 0.36); }
+function coinFly(from, toFn, dur, delay = 0, onLand = null) {
+  const m = new THREE.Mesh(backCoinGeo, coinMat); m.position.copy(from); root.add(m);
+  flyers.push({ o: m, p: -1, from: from.clone(), toFn, t: -delay, dur, kind: 'coin', onLand });
+}
+function updateBackCash(dt) {
+  if (!player.cash) { player.cash = new THREE.Group(); root.add(player.cash); }
+  const g = player.cash, n = backCoins(sw().coins), o = player.o;
+  while (g.children.length > n) g.remove(g.children[g.children.length - 1]);
+  while (g.children.length < n) { const m = new THREE.Mesh(backCoinGeo, g.children.length % 2 ? coinMatDark : coinMat); m.castShadow = true; g.add(m); }
+  const fx = Math.sin(o.rotation.y), fz = Math.cos(o.rotation.y), sway = player.moving ? Math.sin(gameT * 9) * 0.02 : 0;
+  g.position.set(o.position.x - fx * 0.36, o.position.y + (player.h || 0.8) * 0.4, o.position.z - fz * 0.36); g.rotation.y = o.rotation.y;
+  g.children.forEach((m, k) => { const back = k >= 22, row = back ? Math.floor((k - 22) / 2) : k; m.position.set((back ? (k % 2 ? 0.1 : -0.1) : 0) + sway * row + (k % 3 - 1) * 0.015, row * 0.07 + (back ? 0.03 : 0), back ? -0.27 : -0.05); });
+}
 function collectPile(ci = 0) {
   const s = sw(), v = ci ? s.pile2 : s.pile;
   if (ci) s.pile2 = 0; else s.pile = 0;
   s.coins += v; syncPile(ci);
-  const at = toScreen(new THREE.Vector3(CT[ci].pile.x, 0.3, CT[ci].pile.z));
-  flyCoins(at.x, at.y, Math.min(10, 2 + Math.floor(Math.log2(1 + v))));
+  const pl = new THREE.Vector3(CT[ci].pile.x, 0.2, CT[ci].pile.z), at = toScreen(pl.clone().setY(0.3));
+  for (let k = 0; k < Math.min(10, 2 + Math.floor(Math.log2(1 + v))); k++) coinFly(pl, backTop, 0.3, k * 0.05);
+  bumpWallet();
   floatText(at.x, at.y - 20, '+' + D.fmt(v));
   play('coin', { gap: 50 });
   refreshPads();
@@ -561,7 +582,7 @@ function updateWorkers(dt) {
       let best = -1, bc = 0;
       s.mach.forEach((lvl, i) => { if (lvl && s.tray[i] > bc && !workers.some(o => o !== wk && o.target === i && o.state === 'toTray')) { bc = s.tray[i]; best = i; } });
       if (best < 0 && workers.length) s.mach.forEach((lvl, i) => { if (lvl && s.tray[i] > bc) { bc = s.tray[i]; best = i; } });
-      if (best >= 0) { wk.state = 'toTray'; wk.target = best; wk.ci = s.counter2 ? (wk.ci ? 0 : 1) : 0; } else wk.wait = 0.6;
+      if (best >= 0) { wk.state = 'toTray'; wk.target = best; wk.ci = pickCi(best, wk.ci); } else wk.wait = 0.6;
     } else if (wk.state === 'toTray') {
       const tr = TRAY(wk.target);
       const there = walkTo(wk, tr.x + 0.55, tr.z + 0.3, sp, dt);
@@ -771,8 +792,10 @@ function beltTexture() {
   beltTexBase = new THREE.CanvasTexture(cv); beltTexBase.wrapS = beltTexBase.wrapT = THREE.RepeatWrapping; beltTexBase.colorSpace = THREE.SRGBColorSpace;
   return beltTexBase;
 }
-function beltPath(i) {
+const BRANCH_X = 1.9; // the belt to the second counter leaves the main one here and runs south
+function beltPath(i, ci = 0) {
   const tr = TRAY(i);
+  if (ci) return [new THREE.Vector3(tr.x, 0.25, tr.z), new THREE.Vector3(tr.x, BELT_Y, tr.z), new THREE.Vector3(tr.x, BELT_Y, TRUNK_Z), new THREE.Vector3(BRANCH_X, BELT_Y, TRUNK_Z), new THREE.Vector3(BRANCH_X, BELT_Y, CT[1].z - 0.15)];
   return [new THREE.Vector3(tr.x, 0.25, tr.z), new THREE.Vector3(tr.x, BELT_Y, tr.z), new THREE.Vector3(tr.x, BELT_Y, TRUNK_Z), new THREE.Vector3(TRUNK_END_X, BELT_Y, TRUNK_Z), new THREE.Vector3(TRUNK_END_X, BELT_Y, COUNTER.z + 0.15)];
 }
 function beltSegment(a, b) {
@@ -806,6 +829,7 @@ function buildBelts() {
   beltSegment(a, b); beltSegment(b, c);
   for (let x = minX + 0.6; x < TRUNK_END_X; x += 2.2) beltPost(x, TRUNK_Z);
   beltPost(TRUNK_END_X, TRUNK_Z);
+  if (s.counter2) { beltSegment(new THREE.Vector3(BRANCH_X, BELT_Y, TRUNK_Z), new THREE.Vector3(BRANCH_X, BELT_Y, CT[1].z - 0.15)); beltPost(BRANCH_X, 2.1); beltPost(BRANCH_X, 6.0); }
 }
 function updateBelts(dt) {
   const s = sw();
@@ -815,9 +839,10 @@ function updateBelts(dt) {
     beltTimers[i] -= dt;
     if (beltTimers[i] <= 0 && s.tray[i] > 0) {
       beltTimers[i] = 0.45; s.tray[i]--; syncTray(i);
-      const pth = beltPath(i), o = getItem(i);
+      const ci = pickCi(i, beltTimers.last && beltTimers.last[i]); (beltTimers.last || (beltTimers.last = []))[i] = ci;
+      const pth = beltPath(i, ci), o = getItem(i);
       let total = 0; for (let k = 1; k < pth.length; k++) total += pth[k].distanceTo(pth[k - 1]);
-      beltItems.push({ o, p: i, pth, d: 0, total });
+      beltItems.push({ o, p: i, pth, d: 0, total, ci });
     }
   });
   for (let k = beltItems.length - 1; k >= 0; k--) {
@@ -825,7 +850,8 @@ function updateBelts(dt) {
     if (it.d >= it.total) {
       beltItems.splice(k, 1);
       const p = it.p, from = it.o.position.clone(); freeItem(p, it.o);
-      fly(p, from, () => { const c = counterSpot(p, Math.min(s.stock[p], 7)); return new THREE.Vector3(c.x, c.y, c.z); }, 0.25, 'stock', () => { s.stock[p]++; syncCounter(p); });
+      const ci = it.ci || 0, st = stockArr(ci);
+      fly(p, from, () => { const c = counterSpot(p, Math.min(st[p], 7), ci); return new THREE.Vector3(c.x, c.y, c.z); }, 0.25, ci ? 'stock2' : 'stock', () => { st[p]++; syncCounter(p, ci); });
       continue;
     }
     let d = it.d, k2 = 1;
@@ -842,7 +868,7 @@ function padDefs() {
   if (s.mach[3] && !s.rooms.west) out.push({ id: 'west', x: GPAD.west[0], z: GPAD.west[1], cost: D.ROOMS.west.cost, label: 'West wing', glyph: 'door', done: () => { s.rooms.west = true; buildRooms(); play('world'); } });
   if (s.mach[4] && !s.rooms.kitchen) out.push({ id: 'kitchen', x: GPAD.kitchen[0], z: GPAD.kitchen[1], cost: D.ROOMS.kitchen.cost, label: 'Back kitchen', glyph: 'door', done: () => { s.rooms.kitchen = true; buildRooms(); play('world'); } });
   if (s.rooms.kitchen) for (let k = 6; k < 8; k++) if (!s.mach[k] && (k === 6 || s.mach[6])) { const r = D.prod(w, k); out.push({ id: `m${k}`, x: SLOTS[k][0], z: SLOTS[k][1] + 0.2, cost: r.build, label: r.name, icon: r.icon, big: true, done: () => { s.mach[k] = 1; refreshMachines(); play('unlock'); } }); }
-  if (s.cashier && !s.counter2 && built >= 4) out.push({ id: 'counter2', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.ROOMS.south.cost, label: 'Second counter', glyph: 'shop', big: true, done: () => { s.rooms.south = true; s.counter2 = true; buildRooms(); buildCounter(1); play('world'); } });
+  if (s.cashier && !s.counter2 && built >= 4) out.push({ id: 'counter2', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.ROOMS.south.cost, label: 'Second counter', glyph: 'shop', big: true, done: () => { s.rooms.south = true; s.counter2 = true; buildRooms(); buildCounter(1); buildBelts(); play('world'); } });
   if (s.counter2 && !s.cashier2) out.push({ id: 'cash2', x: 2.6, z: 6.4, cost: D.CASHIER2_COST, label: 'Cashier 2', glyph: 'coin', done: () => { s.cashier2 = true; addCashier(true, 1); play('hire'); } });
   if (s.sold >= 20 && !s.mech && (s.fixed || 0) >= 1) out.push({ id: 'mech', x: 0.6, z: 3.6, cost: D.MECHANIC_COST, label: 'Mechanic', glyph: 'person', done: () => { s.mech = true; addMechanic(); play('hire'); } });
   for (let i = 1; i < 6; i++) if (!s.mach[i] && s.mach[i - 1] && (i < 4 || s.rooms.west)) {
@@ -896,16 +922,17 @@ function refreshPads() {
   for (const id in pads) if (pads[id].ctx) drawPad(pads[id]);
 }
 let payFx = 0;
+const PAD_WAIT = 0.9, PAD_TIME = 4; // stand still this long before paying starts; a square takes this long to fill
 function payPad(pad, dt) {
   const s = sw(), d = pad.def, paid = s.paid[d.id] || 0, left = d.cost - paid;
   if (left <= 0) { finishPad(pad); return; }
   if (s.coins <= 0) return;
-  const rate = Math.max(d.cost / 1.4, 12);
+  const rate = Math.max(d.cost / PAD_TIME, 6);
   const take = Math.min(left, s.coins, Math.max(1, rate * dt));
   s.coins -= take; s.paid[d.id] = paid + take;
   pad.dirty = true;
   payFx -= dt;
-  if (payFx <= 0) { payFx = 0.09; const at = toScreen(new THREE.Vector3(d.x, 0.1, d.z)); flyCoinsTo(at.x, at.y); play('coin', { gap: 80, rate: 1.5, vol: 0.5 }); }
+  if (payFx <= 0) { payFx = 0.12; coinFly(backTop(), () => new THREE.Vector3(d.x, 0.1, d.z), 0.3); play('coin', { gap: 80, rate: 1.5, vol: 0.5 }); }
   if (s.paid[d.id] >= d.cost - 1e-6) finishPad(pad);
 }
 function finishPad(pad) {
@@ -954,7 +981,8 @@ function pickGoal() {
   const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
   if (isCamp() && s.sold >= 3 && s.fuel <= 2 && (night.on || car.stack.includes(0))) return { x: FIRE.x, z: FIRE.z, msg: car.stack.includes(0) ? 'Put logs on the campfire' : 'The campfire is going out! Chop some logs for it', always: night.on };
   if (raider) return { x: raider.o.position.x, z: raider.o.position.z, msg: 'An alien is eating your stock! Walk into it to zap it', always: true };
-  if (thief && thief.state !== 'caught') return { x: thief.o.position.x, z: thief.o.position.z, msg: 'Catch the thief!', always: true };
+  const th = thieves.filter(t => t.state !== 'caught').sort((a, b) => dist2(car.o.position, a.o.position.x, a.o.position.z) - dist2(car.o.position, b.o.position.x, b.o.position.z))[0];
+  if (th) return { x: th.o.position.x, z: th.o.position.z, msg: thieves.length > 1 ? 'Thieves! Catch them!' : 'Catch the thief!', always: true };
   const bk = Object.keys(broken)[0]; if (bk !== undefined && !(mechanic)) return { x: SLOTS[bk][0], z: SLOTS[bk][1], msg: 'A machine is jammed. Stand next to it to fix it', always: true };
   for (const c of customers) { if (c.state === 'leave') continue; const ci = c.ci || 0; if (c.wants.every(w => w.got >= w.qty) && !(ci ? s.cashier2 : s.cashier) && !(ci ? car.atCash2 : car.atCash)) return { x: CT[ci].cash.x, z: CT[ci].cash.z, msg: 'Stand on the green Serve mat to take their money' }; }
   if (s.pile >= 6 && !car.stack.length) return { x: PILE.x, z: PILE.z, msg: 'Pick up your money' };
@@ -1092,11 +1120,11 @@ function updateKitchenTags() {
 }
 
 // ---------- party orders, breakdowns, thieves and golden items ----------
-let party = null, partyT = 120, brkT = 80, broken = {}, smoke = [], mechanic = null, thief = null, thiefT = 90, golds = [];
+let party = null, partyT = 120, brkT = 80, broken = {}, smoke = [], mechanic = null, thieves = [], thiefT = 60, golds = [];
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcf33, metalness: 0.7, roughness: 0.25, emissive: 0x6b4a00 });
 const smokeGeo = new THREE.SphereGeometry(0.18, 10, 8);
 function resetEvents() {
-  party = null; partyT = rnd(100, 160); brkT = rnd(60, 100); broken = {}; smoke = []; mechanic = null; thief = null; thiefT = rnd(80, 130); golds = []; kitchenTags = [];
+  party = null; partyT = rnd(100, 160); brkT = rnd(60, 100); broken = {}; smoke = []; mechanic = null; thieves = []; thiefT = rnd(45, 80); golds = []; kitchenTags = [];
   if (sw().mech) addMechanic();
 }
 function addMechanic() {
@@ -1168,8 +1196,16 @@ function updateEvents(dt) {
   }
   // thieves
   const stockTotal = s.stock.reduce((a, b) => a + b, 0);
-  if (!thief && W().id === 'snack' && s.sold >= 25 && stockTotal >= 3) { thiefT -= dt; if (thiefT <= 0) { spawnThief(); thiefT = rnd(90, 150); } }
-  if (thief) updateThief(dt);
+  if (W().id !== 'space' && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
+    thiefT -= dt;
+    if (thiefT <= 0) {
+      const n = s.sold >= 80 && Math.random() < 0.35 ? 2 + (s.sold >= 200 && Math.random() < 0.4 ? 1 : 0) : 1;
+      for (let k = 0; k < n && thieves.length < MAX_THIEVES; k++) spawnThief(k);
+      if (n > 1) { const c = centre(); floatText(c.x, c.y - 60, `${n} thieves!`, true); }
+      thiefT = rnd(35, 70);
+    }
+  }
+  for (const t of [...thieves]) updateThief(t, dt);
   // golden items
   for (let k = golds.length - 1; k >= 0; k--) {
     const g = golds[k]; g.t += dt;
@@ -1194,19 +1230,24 @@ function spawnGold(i) {
   root.add(o); golds.push({ o, p: i, t: 0 });
   play('gift', { rate: 1.3 });
 }
-function spawnThief() {
-  const wd = W(), o = inst(wd.thief[0], wd.thief[1], 0.75);
-  add(o, 6.8, 0, 6.5, Math.PI);
+const MAX_THIEVES = 3;
+const THIEF_SPOTS = [[2.6, -0.8], [3.4, -0.8], [5.7, -1.7]];
+const thiefHome = () => W().id === 'camp' ? { x: QX + 1.3, z: 12 } : { x: 7.2, z: 7.5 };
+function spawnThief(k = 0) {
+  const wd = W(), o = inst(wd.thief[0], wd.thief[1], 0.75), home = thiefHome();
+  add(o, home.x + k * 0.6, 0, home.z - 1 + k * 0.4, Math.PI);
   const mask = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.05), new THREE.MeshBasicMaterial({ color: 0x1a1020 }));
   mask.position.set(0, o.userData.h * 0.78, 0.2); o.add(mask);
-  thief = { o, a: animated(o), stack: [], h: o.userData.h, state: 'in', tick: 0, tag: document.createElement('div') };
+  const used = thieves.map(t => t.spot), spot = THIEF_SPOTS.findIndex((_, i) => !used.includes(i));
+  const thief = { o, a: animated(o), stack: [], h: o.userData.h, state: 'in', tick: 0, spot: Math.max(0, spot), tag: document.createElement('div') };
   thief.tag.className = 'tag sad'; thief.tag.innerHTML = '<span>Thief! Catch them!</span>'; tags.appendChild(thief.tag);
+  thieves.push(thief);
   play('clink', { rate: 0.7 });
 }
-function updateThief(dt) {
-  const s = sw(), t = thief;
+function updateThief(t, dt) {
+  const s = sw();
   if (t.a) t.a.mixer.update(dt);
-  if (t.state === 'in') { if (walkTo(t, 2.6, -0.8, 2.1, dt)) t.state = 'steal'; }
+  if (t.state === 'in') { const [sx, sz] = THIEF_SPOTS[t.spot]; if (walkTo(t, sx, sz, 2.1, dt)) t.state = 'steal'; }
   else if (t.state === 'steal') {
     t.tick -= dt;
     if (t.tick <= 0) {
@@ -1216,8 +1257,8 @@ function updateThief(dt) {
       else t.state = 'run';
     }
   } else if (t.state === 'run' || t.state === 'caught') {
-    const there = walkTo(t, 7.2, 7.5, t.state === 'caught' ? 3.2 : 2.3, dt);
-    if (there) { root.remove(t.o); t.tag.remove(); for (const v of t.vis || []) freeItem(v.p, v.o); thief = null; return; }
+    const home = thiefHome(), there = walkTo(t, home.x, home.z, t.state === 'caught' ? 3.2 : 2.3, dt);
+    if (there) { root.remove(t.o); t.tag.remove(); for (const v of t.vis || []) freeItem(v.p, v.o); thieves.splice(thieves.indexOf(t), 1); return; }
   }
   placeStack(t);
   const at = toScreen(new THREE.Vector3(t.o.position.x, (t.h || 0.8) + 0.4, t.o.position.z)), r = view.getBoundingClientRect();
@@ -1449,7 +1490,7 @@ function updateTrooper(wk, dt, cap, idx) {
   wk.cool = (wk.cool || 0) - dt;
   if (wk.state === 'toCounter') {
     const dp = CT[s.counter2 ? wk.ci || 0 : 0].drop;
-    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'hunt'; wk.ci = s.counter2 ? (wk.ci ? 0 : 1) : 0; } }
+    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'hunt'; wk.ci = pickCi(0, wk.ci); } }
     return;
   }
   wk.state = 'hunt';
@@ -1634,7 +1675,7 @@ function updateJack(wk, dt, cap, idx) {
   }
   if (wk.state === 'toCounter') {
     const dp = CT[s.counter2 ? wk.ci || 0 : 0].drop;
-    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'chop'; wk.ci = s.counter2 ? (wk.ci ? 0 : 1) : 0; } }
+    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'chop'; wk.ci = pickCi(0, wk.ci); } }
     return;
   }
   wk.state = 'chop';
@@ -1660,7 +1701,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; gameT += dt;
   // other open worlds keep earning if they have a cashier and a worker
   S.worlds.forEach((o, k) => { if (k !== S.world) o.coins += D.awayRate(o, k) * dt; });
-  updatePlayer(dt); placeStack(player);
+  updatePlayer(dt); placeStack(player); updateBackCash(dt);
   if (player.a) player.a.mixer.update(dt);
   if (cashierObj && cashierObj.a) cashierObj.a.mixer.update(dt);
   if (cashier2Obj && cashier2Obj.a) cashier2Obj.a.mixer.update(dt);
@@ -1778,7 +1819,7 @@ const INTRO = {
 const HELP_EXTRA = {
   snack: '<li><b>Drive-through</b> cars buy lots at once. Catch <b>thieves</b> by running into them.</li>',
   space: '<li><b>Walk into the aliens</b> past the blue force field. Your shield zaps them and they drop <b>royal jelly</b>. A bigger shield zaps faster.</li><li><b>Laser troopers</b> hunt aliens and bring the jelly back. <b>Laser cannons</b> zap aliens near them and beam the jelly to the jelly tank.</li><li>If an alien <b>raids</b> your counter, run over and zap it!</li>',
-  camp: '<li><b>Stand next to a tree</b> in the forest to chop it for logs. A sharper axe chops faster.</li><li><b>At night</b> campers only come while the <b>campfire</b> burns, and they pay more. Walk to it with logs to add them. Keep it going all night for a bonus.</li><li><b>Lumberjacks</b> chop trees and keep the fire going. <b>Woodcutter huts</b> chop trees nearby and send the logs to the log pile.</li>',
+  camp: '<li>Catch <b>thieves</b> by running into them before they get away with your logs and fish.</li><li><b>Stand next to a tree</b> in the forest to chop it for logs. A sharper axe chops faster.</li><li><b>At night</b> campers only come while the <b>campfire</b> burns, and they pay more. Walk to it with logs to add them. Keep it going all night for a bonus.</li><li><b>Lumberjacks</b> chop trees and keep the fire going. <b>Woodcutter huts</b> chop trees nearby and send the logs to the log pile.</li>',
 };
 function showHelp() {
   const wd = W(), first = wd.lines[0].name.toLowerCase();
@@ -1787,8 +1828,8 @@ function showHelp() {
     <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'camp' ? '<b>Chop trees</b> for logs, and <b>walk to a machine</b> to pick up what it makes' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
     <li><b>Walk to the orange Drop mat</b> to put them on the counter.</li>
     <li>Customers take what they want. <b>Stand on the green Serve mat</b> so they can pay.</li>
-    <li><b>Pick up the coins</b> next to the counter.</li>
-    <li><b>Stand on a square</b> to spend coins on it: new machines, faster machines, a bigger stack, running shoes and a cashier.</li>
+    <li><b>Walk onto the yellow Money mat</b> by the counter to pick up the coins. They pile up on your back.</li>
+    <li><b>Stand still on a square</b> to spend the coins on your back on it (walking across one quickly doesn't spend anything): new machines, faster machines, a bigger stack, running shoes and a cashier.</li>
     <li><b>Hire workers</b> on the person square (up to 8). They carry from the machines to the counter for you, and carry more when you buy a bigger stack.</li>
     <li><b>Belts</b> carry things from a machine to the counter by themselves.</li>${HELP_EXTRA[wd.id]}
     <li><b>VIPs</b> with a gold crown pay 3 times as much, but they won't wait forever. In <b>rush hour</b> everyone pays more.</li>
@@ -1851,6 +1892,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, thieves: () => thieves, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);
