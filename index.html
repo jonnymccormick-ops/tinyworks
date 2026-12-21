@@ -51,6 +51,9 @@ button:focus-visible{outline:3px solid #6a5cff;outline-offset:2px}
 #goal.done .gb{display:none}
 #rush{position:absolute;right:10px;top:10px;background:#ff6fb5;color:#fff;font-weight:700;border-radius:14px;padding:8px 12px;box-shadow:0 3px 0 #0002;display:none;max-width:45%}
 #rush.on{display:block}
+#party{position:absolute;left:10px;top:74px;background:#7c5cff;color:#fff;font-weight:700;border-radius:14px;padding:6px 12px;box-shadow:0 3px 0 #0002;display:none;align-items:center;gap:4px;font-size:15px;z-index:2}
+#party.on{display:flex}#party img{width:24px;height:24px;background:#fff;border-radius:6px}
+.tag.party{background:#efe9ff;border:2px solid #7c5cff}
 #joy{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#ffffff55;border:3px solid #ffffffaa;display:none;pointer-events:none}
 #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0003}
 #joy.on{display:block}
@@ -95,7 +98,7 @@ button:focus-visible{outline:3px solid #6a5cff;outline-offset:2px}
     <button class="round" id="bhelp" aria-label="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2340" stroke-width="2.6" stroke-linecap="round"><path d="M9 9.2a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.8v.7"/><circle cx="12" cy="18" r=".6" fill="#3a2340"/></svg></button>
     <button class="round" id="bmute" aria-label="Sound on or off"></button>
   </div>
-  <div id="view"><div id="tags"></div><button id="goal" aria-label="Goal"><span class="gt"></span><span class="gn"></span><span class="gb"><i></i></span></button><div id="rush"></div><div id="joy"><i></i></div><div id="hint"></div></div>
+  <div id="view"><div id="tags"></div><button id="goal" aria-label="Goal"><span class="gt"></span><span class="gn"></span><span class="gb"><i></i></span></button><div id="rush"></div><div id="party"></div><div id="joy"><i></i></div><div id="hint"></div></div>
 </div>
 <div id="fx"></div>
 <div id="modal"><div class="box" id="mbox"></div></div>

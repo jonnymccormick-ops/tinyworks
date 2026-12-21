@@ -9,6 +9,8 @@ const MAKE = [1.6, 2.2, 2.8, 3.4, 4.0, 4.6];   // seconds per item at machine le
 const BUILD = [0, 60, 300, 1200, 4500, 15000]; // cost to build each machine (the first is free)
 
 function lines(defs) { return defs.map((d, i) => ({ ...d, price: PRICE[i], make: MAKE[i], build: BUILD[i] })); }
+// Recipe stations in the back kitchen: take one of each input, make something worth much more.
+function recipes(defs) { return defs.map((d, k) => ({ ...d, in: k ? [2, 3] : [0, 1], price: Math.round((PRICE[k ? 2 : 0] + PRICE[k ? 3 : 1]) * 2.5), make: 3, build: k ? 9000 : 2500 })); }
 
 export const WORLDS = [
   {
@@ -24,6 +26,11 @@ export const WORLDS = [
       { name: 'Ice cream', item: ['food', 'ice-cream'], src: ['factory', 'machine-window'], icon: 'ice-cream' },
       { name: 'Party cakes', item: ['food', 'cake-birthday'], src: ['factory', 'machine-fortified'], icon: 'cake-birthday' },
     ]),
+    recipes: recipes([
+      { name: 'Cookie sundaes', item: ['food', 'sundae'], src: ['factory', 'hopper-round'], icon: 'sundae' },
+      { name: 'Party boxes', item: ['food', 'pizza-box'], src: ['factory', 'hopper-round'], icon: 'pizza-box' },
+    ]),
+    thief: ['chars', 'character-raider'], mechanic: ['chars', 'character-male-e'],
   },
   {
     id: 'space', name: 'Space Mine', coin: 'credits',
@@ -38,6 +45,11 @@ export const WORLDS = [
       { name: 'Moon rovers', item: ['space', 'rover'], src: ['space', 'hangar_smallA'], icon: 'rover' },
       { name: 'Satellites', item: ['space', 'satelliteDish'], src: ['space', 'satelliteDish_large'], icon: 'satelliteDish' },
     ]),
+    recipes: recipes([
+      { name: 'Crystal cores', item: ['space', 'rock_crystalsLargeB'], src: ['space', 'machine_wireless'], icon: 'rock_crystalsLargeB' },
+      { name: 'Rocket noses', item: ['space', 'rocket_topA'], src: ['space', 'machine_wireless'], icon: 'rocket_topA' },
+    ]),
+    thief: ['space', 'alien'], mechanic: ['space', 'astronautA'],
   },
   {
     id: 'camp', name: 'Survival Camp', coin: 'gold',
@@ -52,8 +64,25 @@ export const WORLDS = [
       { name: 'Metal', item: ['camp', 'metal-panel'], src: ['camp', 'workbench-anvil'], icon: 'metal-panel' },
       { name: 'Tents', item: ['camp', 'tent'], src: ['camp', 'tent-canvas'], icon: 'tent' },
     ]),
+    recipes: recipes([
+      { name: 'Campfire kits', item: ['camp', 'campfire-pit'], src: ['camp', 'workbench-grind'], icon: 'campfire-pit' },
+      { name: 'Fish buckets', item: ['camp', 'bucket'], src: ['camp', 'workbench-grind'], icon: 'bucket' },
+    ]),
+    thief: ['chars', 'character-raider'], mechanic: ['chars', 'character-soldier'],
   },
 ];
+
+// product p: 0-5 are machine lines, 6-7 are kitchen recipes
+export const NP = 8;
+export const prod = (w, p) => p < 6 ? WORLDS[w].lines[p] : WORLDS[w].recipes[p - 6];
+export const ROOMS = {
+  shop: { x0: -4.45, x1: 6.3, z0: -5.2, z1: 5.4 },
+  west: { x0: -7.2, x1: -4.45, z0: -5.2, z1: 5.4, cost: 1500, label: 'West wing' },
+  kitchen: { x0: -4.45, x1: 4.0, z0: -9.6, z1: -5.2, cost: 5000, label: 'Back kitchen' },
+  south: { x0: -4.45, x1: 5.2, z0: 5.4, z1: 9.8, cost: 6000, label: 'Second counter' },
+};
+export const MECHANIC_COST = 2500, CASHIER2_COST = 1500;
+export const PARTY_MULT = 4, GOLD_MULT = 10;
 
 // ---- numbers ----
 export const MAX_MACHINE_LVL = 6;
@@ -95,6 +124,14 @@ export function goal(w, n) {
     { text: 'Serve 5 VIPs', kind: 'vip', target: 5, reward: 2500 },
     { text: 'Build all 6 machines', kind: 'mach', target: 6, reward: 4000 },
     { text: 'Sell 1,000 things', kind: 'sold', target: 1000, reward: 8000 },
+    { text: 'Open the west wing', kind: 'west', target: 1, reward: 1000 },
+    { text: 'Fix a jammed machine', kind: 'fixed', target: 1, reward: 600 },
+    { text: 'Catch a thief', kind: 'caught', target: 1, reward: 800 },
+    { text: 'Find a golden item', kind: 'golds', target: 1, reward: 1000 },
+    { text: 'Finish a party order', kind: 'parties', target: 1, reward: 3000 },
+    { text: 'Open the back kitchen', kind: 'kitchen', target: 1, reward: 3000 },
+    { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
+    { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
   ];
   if (n < list.length) return list[n];
   const k = n - list.length + 1, t = 1000 * Math.pow(2, k);
@@ -104,13 +141,21 @@ export function goalProgress(sw, g) {
   switch (g.kind) {
     case 'soldP': return sw.soldBy[g.p] || 0;
     case 'sold': return sw.sold;
-    case 'mach': return sw.mach.filter(Boolean).length;
+    case 'mach': return sw.mach.slice(0, 6).filter(Boolean).length;
     case 'workers': return sw.workers;
     case 'cashier': return sw.cashier ? 1 : 0;
     case 'vip': return sw.vip;
     case 'belts': return sw.belt.filter(Boolean).length;
     case 'drive': return sw.drive ? 1 : 0;
     case 'cars': return sw.cars;
+    case 'west': return sw.rooms.west ? 1 : 0;
+    case 'kitchen': return sw.rooms.kitchen ? 1 : 0;
+    case 'fixed': return sw.fixed;
+    case 'caught': return sw.caught;
+    case 'golds': return sw.golds;
+    case 'parties': return sw.parties;
+    case 'recipe': return sw.mach[6] ? 1 : 0;
+    case 'counter2': return sw.counter2 ? 1 : 0;
   }
   return 0;
 }
@@ -119,14 +164,14 @@ export function goalProgress(sw, g) {
 export function awayRate(sw, w) {
   const belts = sw.belt.filter(Boolean).length;
   if (!sw.open || !sw.cashier || !(sw.workers || belts)) return 0;
-  const built = sw.mach.map((lvl, i) => [lvl, i]).filter(([lvl]) => lvl > 0);
+  const built = sw.mach.slice(0, 6).map((lvl, i) => [lvl, i]).filter(([lvl]) => lvl > 0);
   if (!built.length) return 0;
   const share = Math.min(1, (sw.workers + belts) / built.length);
   return 0.35 * share * PRICE_UP[sw.price] * built.reduce((t, [lvl, i]) => t + WORLDS[w].lines[i].price / makeTime(w, i, lvl), 0);
 }
 
 export function newWorld(w) {
-  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0], belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0 };
+  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0 };
 }
 export function newSave() {
   return { v: 2, world: 0, worlds: WORLDS.map((_, w) => newWorld(w)), muted: false, last: Date.now(), seenHelp: false };
@@ -148,10 +193,16 @@ export function loadSave(raw) {
       sw.workers = int(ow.workers, 0, MAX_WORKERS); sw.cashier = !!ow.cashier;
       sw.drive = !!ow.drive; sw.price = int(ow.price, 0, PRICE_UP.length - 1); sw.shop = int(ow.shop, 0, SHOP.length - 1);
       sw.goal = int(ow.goal, 0, 999); sw.vip = int(ow.vip, 0, 1e9); sw.cars = int(ow.cars, 0, 1e9);
-      for (let i = 0; i < 6; i++) {
-        sw.mach[i] = int(ow.mach && ow.mach[i], i === 0 ? 1 : 0, MAX_MACHINE_LVL);
+      sw.mech = !!ow.mech; sw.parties = int(ow.parties, 0, 1e9); sw.caught = int(ow.caught, 0, 1e9); sw.golds = int(ow.golds, 0, 1e9); sw.fixed = int(ow.fixed, 0, 1e9);
+      if (ow.rooms) { sw.rooms.west = !!ow.rooms.west; sw.rooms.kitchen = !!ow.rooms.kitchen; sw.rooms.south = !!ow.rooms.south; }
+      sw.counter2 = sw.rooms.south; sw.cashier2 = sw.counter2 && !!ow.cashier2; sw.pile2 = num(ow.pile2);
+      if (Array.isArray(ow.recIn)) for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) sw.recIn[k][j] = int(ow.recIn[k] && ow.recIn[k][j], 0, 20);
+      // a save from before the west wing: if lines 5 or 6 are already built there, open it
+      if (ow.mach && (ow.mach[4] || ow.mach[5]) && !ow.rooms) sw.rooms.west = true;
+      for (let i = 0; i < 8; i++) {
+        sw.mach[i] = int(ow.mach && ow.mach[i], i === 0 ? 1 : 0, i < 6 ? MAX_MACHINE_LVL : 1);
         sw.tray[i] = int(ow.tray && ow.tray[i], 0, 40); sw.stock[i] = int(ow.stock && ow.stock[i], 0, 60);
-        sw.soldBy[i] = int(ow.soldBy && ow.soldBy[i], 0, 1e12); sw.belt[i] = !!(ow.belt && ow.belt[i]) && sw.mach[i] > 0;
+        sw.soldBy[i] = int(ow.soldBy && ow.soldBy[i], 0, 1e12); sw.stock2[i] = int(ow.stock2 && ow.stock2[i], 0, 60); if (i < 6) sw.belt[i] = !!(ow.belt && ow.belt[i]) && sw.mach[i] > 0;
       }
       if (ow.paid && typeof ow.paid === 'object') for (const k of Object.keys(ow.paid).slice(0, 40)) if (/^[a-z0-9-]{1,20}$/.test(k)) sw.paid[k] = num(ow.paid[k]);
     });
