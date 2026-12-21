@@ -169,7 +169,7 @@ function itemSize(p) { return D.prod(S.world, p).item[1] === 'pizza' ? 0.5 : 0.4
 function getItem(p) {
   const pool = itemPool[p] || (itemPool[p] = []);
   let o = pool.pop();
-  if (!o) { const l = D.prod(S.world, p); o = inst(l.item[0], l.item[1], itemSize(p)); o.userData.h = clamp(o.userData.h, 0.1, 0.32); root.add(o); }
+  if (!o) { const l = D.prod(S.world, p); o = itemModel(l, itemSize(p)); o.userData.h = clamp(o.userData.h, 0.1, 0.32); root.add(o); }
   o.visible = true; o.rotation.set(0, 0, 0); o.scale.setScalar(1);
   return o;
 }
@@ -185,10 +185,10 @@ function worldModels(w) {
   list.push(wd.thief, wd.mechanic);
   const extra = {
     snack: [['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'box-small'], ['factory', 'box-large'], ['factory', 'cone'], ['shop', 'display-bread'], ['shop', 'display-fruit'], ['shop', 'shelf-boxes'], ['shop', 'freezers-standing'], ['shop', 'wall'], ['shop', 'wall-window'], ['shop', 'gacha-machine']],
-    space: [['space', 'rocket_baseA'], ['space', 'rocket_fuelA'], ['space', 'rocket_sidesA'], ['space', 'rocket_topA'], ['space', 'platform_large'], ['space', 'crater'], ['space', 'craterLarge'], ['space', 'rock_largeB'], ['space', 'structure_detailed']],
+    space: [['space', 'turret_single'], ['space', 'turret_double'], ['space', 'weapon_gun'], ['space', 'rock_largeA'], ['space', 'rocket_baseA'], ['space', 'rocket_fuelA'], ['space', 'rocket_sidesA'], ['space', 'rocket_topA'], ['space', 'platform_large'], ['space', 'crater'], ['space', 'craterLarge'], ['space', 'rock_largeB'], ['space', 'structure_detailed']],
     camp: [['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tree-autumn'], ['camp', 'grass-large'], ['camp', 'fence'], ['camp', 'campfire-pit'], ['camp', 'rock-flat-grass'], ['camp', 'box-large']],
   }[wd.id];
-  return list.concat(extra);
+  return list.concat(extra).filter(([k]) => k !== 'proc');
 }
 async function loadWorld(w, onProg) {
   const list = worldModels(w); let n = 0;
@@ -216,6 +216,8 @@ function glyph(c, kind, cx, cy, s) {
   else if (kind === 'tag') { c.beginPath(); c.moveTo(-26, -6); c.lineTo(-6, -26); c.lineTo(26, -26); c.lineTo(26, 6); c.lineTo(6, 26); c.closePath(); c.stroke(); c.beginPath(); c.arc(14, -14, 4, 0, 7); c.fill(); }
   else if (kind === 'shop') { c.beginPath(); c.moveTo(-28, -6); c.lineTo(-20, -24); c.lineTo(20, -24); c.lineTo(28, -6); c.closePath(); c.stroke(); c.strokeRect(-22, -6, 44, 30); c.strokeRect(-6, 6, 12, 18); }
   else if (kind === 'door') { c.strokeRect(-20, -28, 40, 56); c.beginPath(); c.arc(10, 2, 4, 0, 7); c.fill(); }
+  else if (kind === 'shield') { c.beginPath(); c.moveTo(0, -28); c.lineTo(24, -18); c.quadraticCurveTo(24, 14, 0, 28); c.quadraticCurveTo(-24, 14, -24, -18); c.closePath(); c.stroke(); }
+  else if (kind === 'laser') { c.fillRect(-26, 6, 30, 20); c.fillRect(-18, -6, 14, 14); c.fillRect(-6, -4, 24, 8); c.strokeStyle = '#ff3fa0'; c.lineWidth = 7; c.beginPath(); c.moveTo(22, 0); c.lineTo(40, 0); c.moveTo(24, -14); c.lineTo(36, -22); c.moveTo(24, 14); c.lineTo(36, 22); c.stroke(); }
   else if (kind === 'down') { c.beginPath(); c.moveTo(-18, -4); c.lineTo(0, 16); c.lineTo(18, -4); c.moveTo(0, 14); c.lineTo(0, -22); c.stroke(); }
   c.restore();
 }
@@ -247,6 +249,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
+  aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
   for (const k in itemPool) delete itemPool[k];
   $('tags').innerHTML = '';
@@ -264,6 +267,7 @@ function buildWorld() {
   floor.rotation.x = -Math.PI / 2; floor.position.set((R.x0 + R.x1) / 2 + 0.4, 0.005, (R.z0 + R.z1) / 2 + 0.3); floor.receiveShadow = true; root.add(floor);
   roomWalls = {}; roomFloors = {}; buildRooms();
   buildDecor(id);
+  if (id === 'space') buildSpace();
   // counters
   counterStacks = [[], []]; pileGroups = [];
   buildCounter(0); if (s.counter2) buildCounter(1);
@@ -272,7 +276,7 @@ function buildWorld() {
     const [x, z] = SLOTS[i];
     const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
     const src = inst(l.src[0], l.src[1], id === 'snack' ? 1.35 : 1.25, id === 'snack' ? Math.PI / 2 : 0); g.add(src);
-    const sign = inst(l.item[0], l.item[1], 0.6); sign.position.y = (src.userData.h || 1.2) + 0.45; g.add(sign);
+    const sign = itemModel(l, 0.6); sign.position.y = (src.userData.h || 1.2) + 0.45; g.add(sign);
     const tr = TRAY(i);
     const tray = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.9), new THREE.MeshLambertMaterial({ color: 0xffffff }));
     tray.position.set(tr.x, 0.04, tr.z); tray.receiveShadow = true; root.add(tray);
@@ -312,17 +316,17 @@ function buildDecor(id) {
     add(inst('factory', 'box-small', 0.55), -2.7, 0, -5.0, -0.2);
     add(inst('factory', 'cone', 0.45), 6.0, 0, 5.4);
   } else if (id === 'space') {
-    add(inst('space', 'platform_large', 2.6), 8.6, 0, -3.6);
+    add(inst('space', 'platform_large', 2.6), -9.6, 0, -8.4);
     const rocket = new THREE.Group(); let y = 0;
     for (const p of ['rocket_baseA', 'rocket_fuelA', 'rocket_sidesA', 'rocket_topA']) { const o = inst('space', p, 1.3); o.position.y = y; y += o.userData.h * 0.98; rocket.add(o); }
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 14), new THREE.MeshBasicMaterial({ color: 0xffa630, transparent: true, opacity: 0.9 }));
     flame.rotation.x = Math.PI; flame.position.y = -0.5; flame.visible = false; rocket.add(flame);
     rocket.userData = { flame, t: 0, phase: 'wait', wait: 12, baseY: 0.1 };
-    decor.rocket = add(rocket, 8.6, 0.1, -3.6);
-    add(inst('space', 'structure_detailed', 1.5), -8.4, 0, -6.6);
+    decor.rocket = add(rocket, -9.6, 0.1, -8.4);
+    add(inst('space', 'structure_detailed', 1.5), 6.6, 0, -8.6);
     add(inst('space', 'craterLarge', 1.8), -7.6, 0.01, 4.6);
     add(inst('space', 'crater', 1.3), 1.0, 0.01, -10.6);
-    add(inst('space', 'rock_largeB', 1.1), 6.6, 0, 5.4);
+    add(inst('space', 'rock_largeB', 1.1), 7.4, 0, 8.4);
     const g = new THREE.BufferGeometry(), p = [];
     for (let i = 0; i < 300; i++) { const a = rnd(0, Math.PI * 2), r = rnd(14, 40); p.push(Math.cos(a) * r, rnd(-0.2, 0.05), Math.sin(a) * r - 6); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -358,6 +362,7 @@ function addWorker(pop) {
   const wd = W();
   const o = inst(wd.worker[0], wd.worker[1], 0.8);
   add(o, DROP.x - 0.6 - (workers.length % 4) * 0.4, 0, DROP.z + 0.8 + Math.floor(workers.length / 4) * 0.4);
+  if (wd.id === 'space') { const gun = inst('space', 'weapon_gun', 0.42); gun.position.set(0.17, o.userData.h * 0.42, 0.16); o.add(gun); }
   const wk = { o, a: animated(o), stack: [], incoming: 0, tick: 0, state: 'idle', target: -1, wait: rnd(0.2, 1), h: o.userData.h };
   workers.push(wk);
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
@@ -485,13 +490,15 @@ function updatePlayer(dt) {
     const px = o.position.x, pz = o.position.z;
     o.position.x += inp.x * sp * dt; o.position.z += inp.z * sp * dt;
     collide(o.position);
+    if (isSpace() && (px < GATE.x) !== (o.position.x < GATE.x) && !(o.position.z > GATE.z0 + 0.15 && o.position.z < GATE.z1 - 0.15)) o.position.x = px; // the force field
     if (!inRooms(o.position.x, o.position.z)) { if (inRooms(o.position.x, pz)) o.position.z = pz; else if (inRooms(px, o.position.z)) o.position.x = px; else { o.position.x = px; o.position.z = pz; } } faceTo(o, inp.x, inp.z, dt, 16); moveAnim(car, true, dt);
   } else moveAnim(car, false, dt);
   serveActions(car, dt, D.BAG[s.bag], true);
   // paying on squares
   for (const id in pads) {
     const pad = pads[id], d = pad.def, half = (d.big ? 0.75 : 0.55) + 0.1;
-    if (Math.abs(o.position.x - d.x) < half && Math.abs(o.position.z - d.z) < half) payPad(pad, dt);
+    if (Math.abs(o.position.x - d.x) < half && Math.abs(o.position.z - d.z) < half) { if (pad.armed) payPad(pad, dt); }
+    else pad.armed = true; // a new square only takes money once you've stepped onto it
   }
   // scoop up money
   for (const ci of activeCounters()) { const c = CT[ci]; if ((ci ? s.pile2 : s.pile) > 0 && dist2(o.position, c.pile.x, c.pile.z) < 0.9) collectPile(ci); }
@@ -541,8 +548,10 @@ function collectPile(ci = 0) {
 // ---------- workers ----------
 function updateWorkers(dt) {
   const s = sw(), cap = D.workerCarry(s.bag), sp = 2.4;
+  workers.forEach((wk, idx) => { wk.hunter = isSpace() && idx % 2 === 0; });
   for (const wk of workers) {
     if (wk.a) wk.a.mixer.update(dt);
+    if (wk.hunter) { updateTrooper(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
     if (wk.state === 'idle') {
       moveAnim(wk, false, dt);
       wk.wait -= dt; if (wk.wait > 0) continue;
@@ -566,6 +575,7 @@ function updateWorkers(dt) {
 const tags = $('tags');
 const DRIVE_X = 6.0, DRIVE_Z0 = COUNTER.z, DRIVE_GAP = 1.7, MAX_CARS = 3;
 let cars = [], rush = { on: 0, next: 150 }, driveGroup = null;
+const exitOf = ci => ci === 0 && isSpace() ? { x: QX + 1.3, z: 12 } : CT[ci].exit;
 function builtLines() { return sw().mach.map((l, i) => l ? i : -1).filter(i => i >= 0); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function makeWants(kind) {
@@ -680,7 +690,7 @@ function updateCustomers(dt) {
   spawnT -= dt;
   const waiting = customers.filter(c => c.state !== 'leave').length;
   if (spawnT <= 0 && waiting < shop.q) { spawnCustomer(); spawnT = rnd(2.2, 4.2) * (s.cashier ? 0.8 : 1) / (1 + 0.2 * (s.mach.filter(Boolean).length - 1) + 0.15 * s.workers) / rate; }
-  if (s.drive) {
+  if (s.drive && W().id === 'snack') {
     carT -= dt;
     if (carT <= 0 && cars.filter(c => c.state !== 'leave').length < MAX_CARS) { spawnCar(); carT = rnd(8, 14) / rate; }
   }
@@ -689,8 +699,8 @@ function updateCustomers(dt) {
     const c = customers[k];
     if (c.a) c.a.mixer.update(dt);
     if (c.state === 'leave') {
-      const ex = CT[c.ci || 0].exit; walkTo(c, ex.x, ex.z, 2.2, dt); placeStack(c); placeTag(c, (c.h || 0.8) + 0.35);
-      if (Math.abs(c.o.position.x) > 9.2) { root.remove(c.o); c.tag.remove(); for (const v of c.vis || []) freeItem(v.p, v.o); customers.splice(k, 1); }
+      const ex = exitOf(c.ci || 0), gone = walkTo(c, ex.x, ex.z, 2.2, dt); placeStack(c); placeTag(c, (c.h || 0.8) + 0.35);
+      if (gone || Math.abs(c.o.position.x) > 9.2) { root.remove(c.o); c.tag.remove(); for (const v of c.vis || []) freeItem(v.p, v.o); customers.splice(k, 1); }
     }
   }
   const qi = [0, 0];
@@ -735,7 +745,7 @@ function payToPile(v, big, ci = 0) {
 }
 function buildDrive() {
   if (driveGroup) { root.remove(driveGroup); driveGroup = null; }
-  if (!sw().drive) return;
+  if (!sw().drive || W().id !== 'snack') return;
   driveGroup = new THREE.Group(); root.add(driveGroup);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 15), new THREE.MeshLambertMaterial({ color: W().id === 'space' ? 0x3d3358 : W().id === 'camp' ? 0xa7834f : 0x6f6a7a }));
   road.rotation.x = -Math.PI / 2; road.position.set(DRIVE_X, 0.012, 0.5); road.receiveShadow = true; driveGroup.add(road);
@@ -837,14 +847,21 @@ function padDefs() {
     out.push({ id: `m${i}`, x, z: z + 0.2, cost: wd.lines[i].build, label: wd.lines[i].name, icon: wd.lines[i].icon, big: true, done: () => { s.mach[i] = 1; refreshMachines(); play('unlock'); } });
   }
   if (s.sold >= 3) s.mach.forEach((lvl, i) => {
-    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
+    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
   });
   if (s.sold >= 5 && s.bag < D.BAG.length - 1) out.push({ id: `bag-${s.bag}`, x: GPAD.bag[0], z: GPAD.bag[1], cost: D.bagCost(s.bag), label: `Carry ${D.BAG[s.bag + 1]}`, glyph: 'bag', done: () => { s.bag++; play('boost'); } });
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
-  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
+  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id === 'space' ? (s.workers ? `Trooper ${s.workers + 1}` : 'Laser trooper') : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
   if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && lvl && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
-  if (built >= 3 && !s.drive) out.push({ id: 'drive', x: GPAD.drive[0], z: GPAD.drive[1], cost: D.DRIVE_COST, label: 'Drive-through', glyph: 'car', big: true, done: () => { s.drive = true; buildDrive(); play('unlock'); } });
+  if (wd.id === 'space') {
+    if (s.zapped >= 3 && s.shield < D.SHIELD.length - 1) out.push({ id: `shield-${s.shield}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.shieldCost(s.shield), label: 'Bigger shield', glyph: 'shield', done: () => { s.shield++; play('boost'); } });
+    CANNON_AT.forEach(([x, z], k) => {
+      if (!s.cannons[k] && (k ? s.cannons[k - 1] : s.sold >= 10)) out.push({ id: `can${k}`, x, z, cost: D.cannonCost(k, 0), label: 'Laser cannon', glyph: 'laser', big: true, done: () => { s.cannons[k] = 1; buildCannons(); play('unlock'); } });
+      if (s.cannons[k] === 1 && s.sold >= 40) out.push({ id: `can${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.cannonCost(k, 1), label: 'Double laser', glyph: 'laser', done: () => { s.cannons[k] = 2; buildCannons(); play('boost'); } });
+    });
+  }
+  if (wd.id === 'snack' && built >= 3 && !s.drive) out.push({ id: 'drive', x: GPAD.drive[0], z: GPAD.drive[1], cost: D.DRIVE_COST, label: 'Drive-through', glyph: 'car', big: true, done: () => { s.drive = true; buildDrive(); play('unlock'); } });
   if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
   if (built >= 3 && s.shop < D.SHOP.length - 1) out.push({ id: `shop-${s.shop}`, x: GPAD.shop[0], z: GPAD.shop[1], cost: D.shopCost(s.shop), label: 'Bigger shop', glyph: 'shop', done: () => { s.shop++; play('boost'); } });
   if (s.mach[5] && D.WORLDS[w + 1] && !S.worlds[w + 1].open) out.push({ id: 'world', x: GPAD.world[0], z: GPAD.world[1], cost: D.NEXT_WORLD_COST, label: D.WORLDS[w + 1].name, glyph: 'star', big: true, done: () => { S.worlds[w + 1].open = true; save(); setTimeout(() => goWorld(w + 1, true), 400); } });
@@ -862,7 +879,8 @@ function refreshPads() {
     const size = d.big ? 1.5 : 1.1;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(d.x, 0.025, d.z); root.add(mesh);
-    const pad = { def: d, mesh, tex, ctx: ctx || null, dirty: true, born: 0 };
+    const half = (d.big ? 0.75 : 0.55) + 0.1, under = player && Math.abs(player.o.position.x - d.x) < half && Math.abs(player.o.position.z - d.z) < half;
+    const pad = { def: d, mesh, tex, ctx: ctx || null, dirty: true, born: 0, armed: !under };
     pads[d.id] = pad;
   }
   for (const id in pads) if (pads[id].ctx) drawPad(pads[id]);
@@ -898,7 +916,7 @@ function updateMachines(dt) {
     if (!lvl) return;
     m.sign.rotation.y += dt * 1.2; m.sign.position.y = (m.src.userData.h || 1.2) + 0.45 + Math.sin(gameT * 2 + i) * 0.06;
     let sy = 1, sxz = 1;
-    const rec = i >= 6, ready = rec ? s.recIn[i - 6][0] > 0 && s.recIn[i - 6][1] > 0 : !broken[i];
+    const rec = i >= 6, ready = rec ? s.recIn[i - 6][0] > 0 && s.recIn[i - 6][1] > 0 : !broken[i] && !D.prod(w, i).aliens;
     if (ready && s.tray[i] < D.trayCap(lvl)) {
       m.t += dt;
       if (m.t >= (rec ? D.prod(w, i).make : D.makeTime(w, i, lvl))) {
@@ -923,6 +941,8 @@ function pickGoal() {
   const s = sw(), car = player;
   const front = customers.find(c => c.state !== 'leave' && !c.ci);
   const near = (x, z) => dist2(car.o.position, x, z) < 1.2;
+  const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
+  if (raider) return { x: raider.o.position.x, z: raider.o.position.z, msg: 'An alien is eating your stock! Walk into it to zap it', always: true };
   if (thief && thief.state !== 'caught') return { x: thief.o.position.x, z: thief.o.position.z, msg: 'Catch the thief!', always: true };
   const bk = Object.keys(broken)[0]; if (bk !== undefined && !(mechanic)) return { x: SLOTS[bk][0], z: SLOTS[bk][1], msg: 'A machine is jammed. Stand next to it to fix it', always: true };
   for (const c of customers) { if (c.state === 'leave') continue; const ci = c.ci || 0; if (c.wants.every(w => w.got >= w.qty) && !(ci ? s.cashier2 : s.cashier) && !(ci ? car.atCash2 : car.atCash)) return { x: CT[ci].cash.x, z: CT[ci].cash.z, msg: 'Stand on the green Serve mat to take their money' }; }
@@ -936,6 +956,12 @@ function pickGoal() {
   if (!car.full) {
     let best = -1, bc = 0; s.tray.forEach((n, i) => { if (s.mach[i] && n > bc) { bc = n; best = i; } });
     if (best >= 0) { const tr = TRAY(best); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: s.sold < 3 ? `Walk to the ${D.prod(S.world, best).name.toLowerCase()} to pick them up` : '' }; }
+    if (isSpace()) {
+      let gj = null, gd = 1e9; for (const g of gjelly) { const d = dist2(car.o.position, g.o.position.x, g.o.position.z); if (d < gd) { gd = d; gj = g; } }
+      if (gj) return { x: gj.o.position.x, z: gj.o.position.z, msg: 'Walk over the royal jelly to pick it up' };
+      const a = nearestAlien(car.o.position.x, car.o.position.z, 40);
+      if (a) return { x: a.o.position.x, z: a.o.position.z, msg: s.zapped < 5 ? 'Walk into an alien. Your shield zaps it and you get its royal jelly' : '' };
+    }
   }
   return null;
 }
@@ -984,12 +1010,14 @@ $('goal').addEventListener('click', () => {
 let roomWalls = {}, roomFloors = {};
 const roomOpen = id => id === 'shop' || !!sw().rooms[id];
 function inRooms(x, z) {
+  if (isSpace() && inField(x, z)) return true;
   for (const id in D.ROOMS) { if (!roomOpen(id)) continue; const r = D.ROOMS[id]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true; }
   return false;
 }
 function openBounds() {
   const b = { x0: 99, x1: -99, z0: 99, z1: -99 };
   for (const id in D.ROOMS) if (roomOpen(id)) { const r = D.ROOMS[id]; b.x0 = Math.min(b.x0, r.x0); b.x1 = Math.max(b.x1, r.x1); b.z0 = Math.min(b.z0, r.z0); b.z1 = Math.max(b.z1, r.z1); }
+  if (isSpace()) { b.x1 = Math.max(b.x1, FIELD.x1); b.z0 = Math.min(b.z0, FIELD.z0); b.z1 = Math.max(b.z1, FIELD.z1); }
   return b;
 }
 function buildRooms() {
@@ -1093,7 +1121,7 @@ function updateEvents(dt) {
     brkT -= dt;
     if (brkT <= 0) {
       brkT = rnd(70, 120);
-      const ok = builtLines().filter(i => i < 6 && !broken[i]);
+      const ok = builtLines().filter(i => i < 6 && !broken[i] && !D.prod(w, i).aliens);
       if (ok.length) { const i = pick(ok); broken[i] = { fix: 0, puff: 0, tag: null }; play('clink', { rate: 0.6 }); }
     }
   }
@@ -1125,7 +1153,7 @@ function updateEvents(dt) {
   }
   // thieves
   const stockTotal = s.stock.reduce((a, b) => a + b, 0);
-  if (!thief && s.sold >= 25 && stockTotal >= 3) { thiefT -= dt; if (thiefT <= 0) { spawnThief(); thiefT = rnd(90, 150); } }
+  if (!thief && W().id !== 'space' && s.sold >= 25 && stockTotal >= 3) { thiefT -= dt; if (thiefT <= 0) { spawnThief(); thiefT = rnd(90, 150); } }
   if (thief) updateThief(dt);
   // golden items
   for (let k = golds.length - 1; k >= 0; k--) {
@@ -1189,6 +1217,256 @@ function updateThief(dt) {
   }
 }
 
+// ---------- Space Mine: the alien field, your shield, laser troopers and laser cannons ----------
+const isSpace = () => W().id === 'space';
+const FIELD = { x0: 6.3, x1: 14.6, z0: -6.4, z1: 6.4 };
+const NESTS = [[10.9, -4.0], [12.9, 0.9], [10.5, 4.7]];
+const CANNON_AT = [[8.4, -2.1], [8.4, 3.9], [11.5, -0.6]];
+const GATE = { x: 6.3, z0: 0.6, z1: 3.4, cz: 2.0 };
+const RAID_TO = { x: 5.8, z: -1.35 };
+let aliens = [], gjelly = [], cannons = [], beams = [], shieldObj = null, alienT = 1.5, raidT = 70;
+const jellyMat = new THREE.MeshStandardMaterial({ color: 0x63de58, roughness: 0.2, metalness: 0, emissive: 0x1d6012 });
+const shineMat = new THREE.MeshBasicMaterial({ color: 0xeaffdc });
+const beamMat = new THREE.MeshBasicMaterial({ color: 0x6ff3ff, transparent: true, opacity: 0.9, depthWrite: false });
+const beamGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1, true);
+// a blob of royal jelly, made here because no kit has one
+function procModel(name, size) {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), jellyMat); b.scale.set(1, 0.62, 1); b.position.y = 0.31; b.castShadow = true; inner.add(b);
+  const t = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), jellyMat); t.position.y = 0.62; inner.add(t);
+  const sh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), shineMat); sh.position.set(-0.2, 0.5, 0.3); inner.add(sh);
+  inner.scale.setScalar(size); g.userData = { h: 0.86 * size, anims: [] };
+  return g;
+}
+function itemModel(l, size) { return l.item[0] === 'proc' ? procModel(l.item[1], size) : inst(l.item[0], l.item[1], size); }
+function inField(x, z) { return x >= FIELD.x0 && x <= FIELD.x1 && z >= FIELD.z0 && z <= FIELD.z1; }
+function beam(a, b, color) {
+  const m = new THREE.Mesh(beamGeo, color ? new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }) : beamMat);
+  const d = b.clone().sub(a), len = d.length();
+  m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(1, len, 1);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  root.add(m); beams.push({ m, t: 0 });
+}
+function buildSpace() {
+  aliens = []; gjelly = []; cannons = []; beams = []; alienT = 1.2; raidT = rnd(60, 90);
+  const wd = W();
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.x1 - FIELD.x0, FIELD.z1 - FIELD.z0), new THREE.MeshLambertMaterial({ color: new THREE.Color(wd.ground).multiplyScalar(0.8) }));
+  fg.rotation.x = -Math.PI / 2; fg.position.set((FIELD.x0 + FIELD.x1) / 2, 0.003, (FIELD.z0 + FIELD.z1) / 2); fg.receiveShadow = true; root.add(fg);
+  NESTS.forEach(([x, z], k) => add(inst('space', 'craterLarge', 2.0), x, 0.01, z, k));
+  [[13.9, -5.6], [14.0, 5.7], [7.3, 5.8], [13.6, 3.2]].forEach(([x, z], k) => add(inst('space', k % 2 ? 'rock_largeA' : 'rock_largeB', rnd(0.8, 1.2)), x, 0, z, k * 2));
+  // the force-field fence with a gate in it
+  const ff = new THREE.MeshBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+  const post = new THREE.MeshLambertMaterial({ color: 0xdfe6ff });
+  for (const [z0, z1] of [[FIELD.z0 + 1.2, GATE.z0], [GATE.z1, FIELD.z1 - 1.0]]) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, 0.7), ff); wall.rotation.y = Math.PI / 2; wall.position.set(GATE.x, 0.42, (z0 + z1) / 2); root.add(wall);
+    for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / Math.max(1, Math.round((z1 - z0) / 1.6))) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 8), post); p.position.set(GATE.x, 0.45, z); p.castShadow = true; root.add(p); }
+  }
+  for (const z of [GATE.z0, GATE.z1]) { // the gate: two tall glowing posts
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.5, 10), post); p2.position.set(GATE.x, 0.75, z); p2.castShadow = true; root.add(p2);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshBasicMaterial({ color: 0x6fd3ff })); lamp.position.set(GATE.x, 1.6, z); root.add(lamp);
+  }
+  buildCannons();
+  shieldObj = new THREE.Group();
+  const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.12, depthWrite: false }));
+  sph.position.y = 0.35; shieldObj.add(sph);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 40), new THREE.MeshBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.6, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; shieldObj.add(ring);
+  shieldObj.userData = { sph, ring, glow: 0 }; root.add(shieldObj);
+}
+function buildCannons() {
+  for (const c of cannons) root.remove(c.g);
+  cannons = [];
+  const s = sw();
+  CANNON_AT.forEach(([x, z], k) => {
+    const lvl = s.cannons[k]; if (!lvl) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.14, 20), new THREE.MeshLambertMaterial({ color: 0x8f86a8 })); base.position.y = 0.07; base.receiveShadow = true; g.add(base);
+    const head = inst('space', lvl > 1 ? 'turret_double' : 'turret_single', 0.95); head.position.y = 0.14; g.add(head);
+    const range = new THREE.Mesh(new THREE.RingGeometry(D.CANNON_RANGE - 0.06, D.CANNON_RANGE, 48), new THREE.MeshBasicMaterial({ color: 0xff6fb5, transparent: true, opacity: 0.16, depthWrite: false }));
+    range.rotation.x = -Math.PI / 2; range.position.y = 0.02; g.add(range);
+    cannons.push({ g, head, k, t: rnd(0, 1), x, z, reveal: 0 });
+  });
+}
+function spawnAlien(big, raid) {
+  const [nx, nz] = pick(NESTS);
+  const o = inst('space', 'alien', big ? 1.15 : 0.82);
+  add(o, nx + rnd(-0.4, 0.4), -0.6, nz + rnd(-0.4, 0.4), rnd(0, 6));
+  const hp = big ? D.ALIEN.bigHp : D.ALIEN.hp;
+  const a = { o, hp, max: hp, big, state: 'rise', t: 0, tx: nx, tz: nz, wait: 0, hit: 0, raid: !!raid, eat: 0, h: o.userData.h, stack: [] };
+  if (big) { const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.15, 5, 1, true), new THREE.MeshLambertMaterial({ color: 0xffd23f, side: THREE.DoubleSide })); crown.position.y = o.userData.h + 0.05; o.add(crown); }
+  aliens.push(a);
+  return a;
+}
+function dropJelly(x, z) {
+  const o = getItem(0); o.position.set(x + rnd(-0.3, 0.3), 0.05, z + rnd(-0.3, 0.3));
+  gjelly.push({ o, t: 0 });
+  if (gjelly.length > 24) { const g = gjelly.shift(); freeItem(0, g.o); }
+}
+// someone or something zapped an alien: count it and hand out its jelly
+function killAlien(a, by, who) {
+  const s = sw(), k = aliens.indexOf(a); if (k < 0) return;
+  aliens.splice(k, 1); s.zapped++;
+  const pos = a.o.position.clone(); root.remove(a.o);
+  const at = toScreen(pos.clone().setY(0.5)); confetti(at.x, at.y, a.big ? 24 : 12);
+  play('pop', { gap: 40, rate: a.big ? 0.6 : 0.8 });
+  if (a.raid) { s.raids++; floatText(at.x, at.y - 30, 'Raid stopped!', true); play('gift'); }
+  const n = a.big ? 3 : 1;
+  for (let j = 0; j < n; j++) {
+    const from = pos.clone().setY(0.5);
+    if (by === 'player' && player.stack.length + player.incoming < D.BAG[s.bag]) {
+      player.incoming++;
+      fly(0, from, () => stackTop(player), 0.3, 'stack', () => { player.incoming--; player.stack.push(0); });
+    } else if (by === 'cannon' && s.tray[0] < D.trayCap(s.mach[0])) {
+      const tr = TRAY(0); s.tray[0]++; // counted now so it can't overfill
+      fly(0, from, () => new THREE.Vector3(tr.x, 0.2, tr.z), 0.9, 'tray', () => syncTray(0));
+    } else dropJelly(pos.x, pos.z);
+  }
+  refreshPads();
+}
+function nearestAlien(x, z, maxD, filter) {
+  let best = null, bd = maxD * maxD;
+  for (const a of aliens) { if (a.state === 'rise' || (filter && !filter(a))) continue; const d = (a.o.position.x - x) ** 2 + (a.o.position.z - z) ** 2; if (d < bd) { bd = d; best = a; } }
+  return best;
+}
+// walk somewhere, going through the gate when crossing the fence
+function walkVia(car, x, z, sp, dt) {
+  const p = car.o.position, inA = p.x > GATE.x - 0.05, inB = x > GATE.x - 0.05;
+  if (inA !== inB && !(p.z > GATE.z0 + 0.3 && p.z < GATE.z1 - 0.3 && Math.abs(p.x - GATE.x) < 0.6)) {
+    walkTo(car, GATE.x + (inA ? 0.5 : -0.5), GATE.cz, sp, dt); return false;
+  }
+  return walkTo(car, x, z, sp, dt);
+}
+function updateSpace(dt) {
+  const s = sw(), lvl = Math.max(1, s.mach[0]);
+  // more aliens creep out of the craters
+  alienT -= dt;
+  if (alienT <= 0) {
+    alienT = D.alienEvery(lvl) * rnd(0.8, 1.2);
+    if (aliens.length < D.maxAliens(lvl)) spawnAlien(s.zapped >= 20 && Math.random() < 0.12);
+  }
+  // now and then one goes for the counter
+  const stockTotal = s.stock.reduce((a, b) => a + b, 0);
+  if (s.sold >= 20 && !aliens.some(a => a.raid) && stockTotal >= 3) {
+    raidT -= dt;
+    if (raidT <= 0) {
+      raidT = rnd(70, 120);
+      const a = spawnAlien(true, true);
+      const c = centre(); floatText(c.x, c.y - 60, 'Alien raid!', true); play('clink', { rate: 0.6 });
+    }
+  }
+  // your shield
+  const sh = D.SHIELD[s.shield], pp = player.o.position, su = shieldObj.userData;
+  shieldObj.position.set(pp.x, 0, pp.z); shieldObj.scale.setScalar(sh.r);
+  su.glow = Math.max(0, su.glow - dt * 3);
+  su.sph.material.opacity = 0.1 + su.glow * 0.18 + Math.sin(gameT * 4) * 0.02;
+  su.ring.material.opacity = 0.45 + su.glow * 0.4;
+  // the aliens themselves
+  for (let k = aliens.length - 1; k >= 0; k--) {
+    const a = aliens[k], o = a.o; a.t += dt;
+    if (a.state === 'rise') { o.position.y = -0.6 + Math.min(1, a.t / 0.7) * 0.6; if (a.t >= 0.7) { a.state = a.raid ? 'raid' : 'wander'; o.position.y = 0; } continue; }
+    const sp = (a.big ? 0.55 : D.ALIEN.speed) * (a.raid ? 1.6 : 1);
+    if (a.state === 'wander') {
+      a.wait -= dt;
+      if (a.wait <= 0) {
+        const there = walkTo(a, a.tx, a.tz, sp, dt);
+        if (there) { a.wait = rnd(0.5, 2.5); a.tx = rnd(FIELD.x0 + 0.9, FIELD.x1 - 0.5); a.tz = rnd(FIELD.z0 + 0.6, FIELD.z1 - 0.6); }
+      }
+    } else if (a.state === 'raid') {
+      if (o.position.x > GATE.x - 0.2) walkTo(a, GATE.x - 0.6, GATE.cz, sp, dt);
+      else if (walkTo(a, RAID_TO.x, RAID_TO.z, sp, dt)) { a.state = 'eat'; a.eat = 0.6; }
+    } else if (a.state === 'eat') {
+      faceTo(o, -1, 0, dt, 6);
+      a.eat -= dt;
+      if (a.eat <= 0) {
+        a.eat = 0.9;
+        let best = -1, bc = 0; s.stock.forEach((n, p) => { if (n > bc) { bc = n; best = p; } });
+        if (best >= 0) { s.stock[best]--; syncCounter(best); const c0 = counterSpot(best, s.stock[best]); fly(best, new THREE.Vector3(c0.x, c0.y, c0.z), () => o.position.clone().setY(a.h * 0.7), 0.3, 'eaten', null); play('clink', { gap: 120, rate: 1.4 }); }
+        else { a.state = 'home'; }
+      }
+    } else if (a.state === 'home') {
+      if (o.position.x < GATE.x + 0.4) walkTo(a, GATE.x + 0.8, GATE.cz, sp, dt);
+      else { a.state = 'wander'; a.raid = false; a.wait = 0; }
+    }
+    // a happy little hop
+    if (a.state !== 'eat') o.position.y = Math.abs(Math.sin(a.t * 6)) * 0.12;
+    // zapped by your shield
+    const d = Math.hypot(pp.x - o.position.x, pp.z - o.position.z);
+    if (d < sh.r + (a.big ? 0.35 : 0.2)) {
+      a.hp -= sh.dps * dt; a.hit = 0.15; su.glow = 1;
+      if (d > 0.01) { o.position.x -= (pp.x - o.position.x) / d * 0.6 * dt; o.position.z -= (pp.z - o.position.z) / d * 0.6 * dt; }
+      play('zap', { gap: 260, vol: 0.35, rate: rnd(1.1, 1.3) });
+      if (a.hp <= 0) { killAlien(a, 'player'); continue; }
+    }
+    a.hit = Math.max(0, a.hit - dt);
+    o.scale.setScalar(a.hit > 0 ? 1 + Math.sin(gameT * 50) * 0.1 : 1);
+  }
+  // jelly on the ground: walk over it to pick it up
+  for (let k = gjelly.length - 1; k >= 0; k--) {
+    const g = gjelly[k]; g.t += dt;
+    g.o.position.y = 0.05 + Math.abs(Math.sin(g.t * 3)) * 0.06; g.o.rotation.y += dt;
+    if (dist2(pp, g.o.position.x, g.o.position.z) < 0.6 && player.stack.length + player.incoming < D.BAG[s.bag]) {
+      gjelly.splice(k, 1); const from = g.o.position.clone(); freeItem(0, g.o);
+      player.incoming++; fly(0, from, () => stackTop(player), 0.22, 'stack', () => { player.incoming--; player.stack.push(0); });
+      play('pop', { gap: 50, rate: 1 + player.stack.length * 0.05 });
+    }
+  }
+  // laser cannons
+  for (const c of cannons) {
+    const lv = s.cannons[c.k]; c.t -= dt;
+    if (c.reveal < 1) { c.reveal = Math.min(1, c.reveal + dt * 1.6); c.head.scale.setScalar(easeBack(c.reveal)); }
+    const a = nearestAlien(c.x, c.z, D.CANNON_RANGE);
+    if (!a) continue;
+    const want = Math.atan2(a.o.position.x - c.x, a.o.position.z - c.z) + Math.PI;
+    let dr = want - c.head.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.head.rotation.y += dr * Math.min(1, dt * 10);
+    if (c.t <= 0) {
+      c.t = D.CANNON_RATE[lv];
+      beam(new THREE.Vector3(c.x, 0.5, c.z), a.o.position.clone().setY(a.h * 0.5), 0xff6fb5);
+      a.hp -= D.CANNON_DMG; a.hit = 0.15;
+      if (dist2(pp, c.x, c.z) < 64) play('zap', { gap: 120, vol: 0.3, rate: 1.5 });
+      if (a.hp <= 0) killAlien(a, 'cannon');
+    }
+  }
+  for (let k = beams.length - 1; k >= 0; k--) { const b = beams[k]; b.t += dt; b.m.material.opacity = Math.max(0, 0.9 - b.t * 7); if (b.t > 0.14) { root.remove(b.m); beams.splice(k, 1); } }
+}
+// a laser trooper: zaps aliens, picks up their jelly and takes it to the counter
+function updateTrooper(wk, dt, cap, idx) {
+  const s = sw(), p = wk.o.position, T2 = D.TROOPER;
+  wk.cool = (wk.cool || 0) - dt;
+  if (wk.state === 'toCounter') {
+    const dp = CT[s.counter2 ? wk.ci || 0 : 0].drop;
+    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'hunt'; wk.ci = s.counter2 ? (wk.ci ? 0 : 1) : 0; } }
+    return;
+  }
+  wk.state = 'hunt';
+  if (wk.stack.length + wk.incoming >= cap) { wk.state = 'toCounter'; return; }
+  // jelly lying about
+  let gj = null, gd = 1e9; for (const g of gjelly) { const d = dist2(p, g.o.position.x, g.o.position.z); if (d < gd) { gd = d; gj = g; } }
+  const raider = aliens.find(a => a.raid && a.state !== 'rise');
+  const a = raider || nearestAlien(p.x, p.z, 30);
+  if (gj && (gd < 4 || !a)) {
+    if (walkVia(wk, gj.o.position.x, gj.o.position.z, 2.6, dt) || gd < 0.25) {
+      gjelly.splice(gjelly.indexOf(gj), 1); const from = gj.o.position.clone(); freeItem(0, gj.o);
+      wk.incoming++; fly(0, from, () => stackTop(wk), 0.22, 'stack', () => { wk.incoming--; wk.stack.push(0); });
+    }
+    return;
+  }
+  if (a) {
+    const ap = a.o.position, d = Math.hypot(ap.x - p.x, ap.z - p.z);
+    if (d > T2.range) { walkVia(wk, ap.x, ap.z, 2.6, dt); return; }
+    faceTo(wk.o, ap.x - p.x, ap.z - p.z, dt, 12); moveAnim(wk, false, dt);
+    if (wk.cool <= 0) {
+      wk.cool = T2.rate;
+      beam(new THREE.Vector3(p.x, (wk.h || 0.8) * 0.55, p.z).addScaledVector(new THREE.Vector3(ap.x - p.x, 0, ap.z - p.z).normalize(), 0.35), ap.clone().setY(a.h * 0.5));
+      a.hp -= T2.dmg; a.hit = 0.15;
+      if (dist2(player.o.position, p.x, p.z) < 49) play('zap', { gap: 120, vol: 0.3, rate: 1.7 });
+      if (a.hp <= 0) killAlien(a, 'trooper');
+    }
+    return;
+  }
+  if (wk.stack.length) { wk.state = 'toCounter'; return; }
+  walkVia(wk, GATE.x + 1.2, GATE.cz - 1 + (idx % 4) * 0.6, 2.2, dt);
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -1199,6 +1477,7 @@ function frame(now) {
   if (player.a) player.a.mixer.update(dt);
   if (cashierObj && cashierObj.a) cashierObj.a.mixer.update(dt);
   if (cashier2Obj && cashier2Obj.a) cashier2Obj.a.mixer.update(dt);
+  if (isSpace()) updateSpace(dt);
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
   renderer.render(scene, camera);
@@ -1292,7 +1571,7 @@ async function goWorld(k, isNew) {
   await loadWorld(k, (n, tot) => { $('lbar').style.width = (n / tot * 100) + '%'; });
   S.world = k; buildWorld(); $('wname').textContent = W().name; save();
   ld.classList.add('off'); switching = false;
-  if (isNew) { play('world'); const c = centre(); confetti(c.x, c.y, 40); showModal(`<h2>Welcome to the ${W().name}!</h2><p>Same job, new things to sell. Your other worlds keep earning if they have a cashier and a worker.</p><button class="go" data-close>Let's go!</button>`); }
+  if (isNew) { play('world'); const c = centre(); confetti(c.x, c.y, 40); showModal(`<h2>Welcome to the ${W().name}!</h2><p>${INTRO[W().id]}</p><p>Your other worlds keep earning if they have a cashier and a worker.</p><button class="go" data-close>Let's go!</button>`); }
 }
 function showWorlds() {
   const rows = D.WORLDS.map((w2, k) => {
@@ -1303,17 +1582,27 @@ function showWorlds() {
   }).join('');
   showModal(`<h2>Worlds</h2><div class="wl">${rows}</div><button class="go" data-close>Close</button>`);
 }
+const INTRO = {
+  snack: 'Make snacks, carry them to the counter and sell them. Watch out for sneaky thieves!',
+  space: 'Aliens live in the craters past the blue force field. Walk into them and your shield zaps them for royal jelly. Sell the jelly, then hire laser troopers and build laser cannons.',
+  camp: 'Same job, new things to sell.',
+};
+const HELP_EXTRA = {
+  snack: '<li><b>Drive-through</b> cars buy lots at once. Catch <b>thieves</b> by running into them.</li>',
+  space: '<li><b>Walk into the aliens</b> past the blue force field. Your shield zaps them and they drop <b>royal jelly</b>. A bigger shield zaps faster.</li><li><b>Laser troopers</b> hunt aliens and bring the jelly back. <b>Laser cannons</b> zap aliens near them and beam the jelly to the jelly tank.</li><li>If an alien <b>raids</b> your counter, run over and zap it!</li>',
+  camp: '',
+};
 function showHelp() {
   const wd = W(), first = wd.lines[0].name.toLowerCase();
   showModal(`<h2>How to play</h2><ol>
     <li><b>Move</b>: drag anywhere on the screen (or use the arrow keys).</li>
-    <li><b>Walk to a machine</b> to pick up the ${first} it makes. They stack up in your arms.</li>
+    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
     <li><b>Walk to the orange Drop mat</b> to put them on the counter.</li>
     <li>Customers take what they want. <b>Stand on the green Serve mat</b> so they can pay.</li>
     <li><b>Pick up the coins</b> next to the counter.</li>
     <li><b>Stand on a square</b> to spend coins on it: new machines, faster machines, a bigger stack, running shoes and a cashier.</li>
     <li><b>Hire workers</b> on the person square (up to 8). They carry from the machines to the counter for you, and carry more when you buy a bigger stack.</li>
-    <li><b>Belts</b> carry things from a machine to the counter by themselves. <b>Drive-through</b> cars buy lots at once.</li>
+    <li><b>Belts</b> carry things from a machine to the counter by themselves.</li>${HELP_EXTRA[wd.id]}
     <li><b>VIPs</b> with a gold crown pay 3 times as much, but they won't wait forever. In <b>rush hour</b> everyone pays more.</li>
     <li>Tap the <b>goal</b> at the top when it turns green to collect a reward.</li>
     <li>Build all six machines, then buy the star square to open a new world.</li></ol>
@@ -1374,6 +1663,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);

@@ -8,7 +8,7 @@ const PRICE = [2, 5, 12, 30, 75, 180];        // paid per item sold
 const MAKE = [1.6, 2.2, 2.8, 3.4, 4.0, 4.6];   // seconds per item at machine level 1
 const BUILD = [0, 60, 300, 1200, 4500, 15000]; // cost to build each machine (the first is free)
 
-function lines(defs) { return defs.map((d, i) => ({ ...d, price: PRICE[i], make: MAKE[i], build: BUILD[i] })); }
+function lines(defs) { return defs.map((d, i) => ({ ...d, price: d.price || PRICE[i], make: MAKE[i], build: BUILD[i] })); }
 // Recipe stations in the back kitchen: take one of each input, make something worth much more.
 function recipes(defs) { return defs.map((d, k) => ({ ...d, in: k ? [2, 3] : [0, 1], price: Math.round((PRICE[k ? 2 : 0] + PRICE[k ? 3 : 1]) * 2.5), make: 3, build: k ? 9000 : 2500 })); }
 
@@ -35,10 +35,10 @@ export const WORLDS = [
   {
     id: 'space', name: 'Space Mine', coin: 'credits',
     sky: [0x1b1442, 0x4a2a7a], ground: 0x5a4a80, floor: 0x7d6ea6, counterColor: 0x5fa8ff,
-    register: ['space', 'machine_generator'], hero: ['space', 'astronautA'], worker: ['space', 'astronautB'], cashier: ['space', 'alien'],
-    customers: ['astronautA', 'astronautB', 'alien'], customerKit: 'space',
+    register: ['space', 'machine_generator'], hero: ['space', 'astronautA'], worker: ['chars', 'character-soldier'], cashier: ['space', 'astronautB'],
+    customers: ['astronautA', 'astronautB'], customerKit: 'space',
     lines: lines([
-      { name: 'Moon rocks', item: ['space', 'rocks_smallA'], src: ['space', 'rock_largeA'], icon: 'rocks_smallA' },
+      { name: 'Royal jelly', item: ['proc', 'jelly'], src: ['space', 'machine_barrel'], icon: 'royal-jelly', aliens: true, price: 4 },
       { name: 'Star crystals', item: ['space', 'rock_crystals'], src: ['space', 'rock_crystalsLargeA'], icon: 'rock_crystals' },
       { name: 'Meteors', item: ['space', 'meteor'], src: ['space', 'meteor_detailed'], icon: 'meteor' },
       { name: 'Rocket fuel', item: ['space', 'barrel'], src: ['space', 'machine_barrelLarge'], icon: 'barrel' },
@@ -82,6 +82,18 @@ export const ROOMS = {
   south: { x0: -4.45, x1: 5.2, z0: 5.4, z1: 9.8, cost: 6000, label: 'Second counter' },
 };
 export const MECHANIC_COST = 2500, CASHIER2_COST = 1500;
+
+// ---- Space Mine: shield, aliens and laser cannons ----
+export const SHIELD = [{ r: 1.1, dps: 1.3 }, { r: 1.4, dps: 2 }, { r: 1.7, dps: 3 }, { r: 2.0, dps: 4.5 }, { r: 2.4, dps: 6.5 }];
+export const shieldCost = lvl => [150, 700, 2800, 9000][lvl];
+export const CANNONS = 3;
+export const cannonCost = (k, lvl) => lvl ? [1500, 6000, 18000][k] : [300, 1800, 6500][k];
+export const CANNON_RATE = [0, 1.4, 0.7]; // seconds between shots: none, single, double
+export const CANNON_RANGE = 3.8, CANNON_DMG = 2.5;
+export const ALIEN = { hp: 2, bigHp: 7, speed: 0.75 };
+export const maxAliens = lvl => 3 + lvl;           // lvl is the jelly tank's level
+export const alienEvery = lvl => 3.6 * Math.pow(0.85, Math.max(0, lvl - 1));
+export const TROOPER = { range: 2.7, rate: 0.9, dmg: 2.5 };
 export const PARTY_MULT = 4, GOLD_MULT = 10;
 
 // ---- numbers ----
@@ -109,7 +121,31 @@ export const VIP_MULT = 3, CAR_MULT = 1.5, RUSH_MULT = 1.5;
 // Goals: done one after another, each pays a reward when you tap it.
 export function goal(w, n) {
   const L = WORLDS[w].lines.map(l => l.name.toLowerCase());
-  const list = [
+  const list = WORLDS[w].id === 'space' ? [
+    { text: 'Zap 5 aliens with your shield', kind: 'zapped', target: 5, reward: 20 },
+    { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 30 },
+    { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 40 },
+    { text: 'Make your shield bigger', kind: 'shield', target: 1, reward: 60 },
+    { text: 'Hire a laser trooper', kind: 'workers', target: 1, reward: 80 },
+    { text: 'Build a laser cannon', kind: 'cannons', target: 1, reward: 150 },
+    { text: 'Hire a cashier', kind: 'cashier', target: 1, reward: 150 },
+    { text: 'Stop an alien raid', kind: 'raids', target: 1, reward: 300 },
+    { text: 'Zap 100 aliens', kind: 'zapped', target: 100, reward: 500 },
+    { text: 'Build a conveyor belt', kind: 'belts', target: 1, reward: 400 },
+    { text: 'Build 3 laser cannons', kind: 'cannons', target: 3, reward: 1500 },
+    { text: 'Build 4 machines', kind: 'mach', target: 4, reward: 1000 },
+    { text: 'Serve 5 VIPs', kind: 'vip', target: 5, reward: 2500 },
+    { text: 'Build all 6 machines', kind: 'mach', target: 6, reward: 4000 },
+    { text: 'Zap 1,000 aliens', kind: 'zapped', target: 1000, reward: 6000 },
+    { text: 'Sell 1,000 things', kind: 'sold', target: 1000, reward: 8000 },
+    { text: 'Open the west wing', kind: 'west', target: 1, reward: 1000 },
+    { text: 'Fix a jammed machine', kind: 'fixed', target: 1, reward: 600 },
+    { text: 'Find a golden item', kind: 'golds', target: 1, reward: 1000 },
+    { text: 'Finish a party order', kind: 'parties', target: 1, reward: 3000 },
+    { text: 'Open the back kitchen', kind: 'kitchen', target: 1, reward: 3000 },
+    { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
+    { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
+  ] : [
     { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 20 },
     { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 30 },
     { text: 'Sell 25 things', kind: 'sold', target: 25, reward: 40 },
@@ -156,6 +192,10 @@ export function goalProgress(sw, g) {
     case 'parties': return sw.parties;
     case 'recipe': return sw.mach[6] ? 1 : 0;
     case 'counter2': return sw.counter2 ? 1 : 0;
+    case 'zapped': return sw.zapped;
+    case 'shield': return sw.shield;
+    case 'cannons': return sw.cannons.filter(Boolean).length;
+    case 'raids': return sw.raids;
   }
   return 0;
 }
@@ -171,7 +211,7 @@ export function awayRate(sw, w) {
 }
 
 export function newWorld(w) {
-  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0 };
+  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0};
 }
 export function newSave() {
   return { v: 2, world: 0, worlds: WORLDS.map((_, w) => newWorld(w)), muted: false, last: Date.now(), seenHelp: false };
@@ -196,6 +236,8 @@ export function loadSave(raw) {
       sw.mech = !!ow.mech; sw.parties = int(ow.parties, 0, 1e9); sw.caught = int(ow.caught, 0, 1e9); sw.golds = int(ow.golds, 0, 1e9); sw.fixed = int(ow.fixed, 0, 1e9);
       if (ow.rooms) { sw.rooms.west = !!ow.rooms.west; sw.rooms.kitchen = !!ow.rooms.kitchen; sw.rooms.south = !!ow.rooms.south; }
       sw.counter2 = sw.rooms.south; sw.cashier2 = sw.counter2 && !!ow.cashier2; sw.pile2 = num(ow.pile2);
+      sw.shield = int(ow.shield, 0, SHIELD.length - 1); sw.zapped = int(ow.zapped, 0, 1e12); sw.raids = int(ow.raids, 0, 1e9);
+      for (let k = 0; k < CANNONS; k++) sw.cannons[k] = int(ow.cannons && ow.cannons[k], 0, 2);
       if (Array.isArray(ow.recIn)) for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) sw.recIn[k][j] = int(ow.recIn[k] && ow.recIn[k][j], 0, 20);
       // a save from before the west wing: if lines 5 or 6 are already built there, open it
       if (ow.mach && (ow.mach[4] || ow.mach[5]) && !ow.rooms) sw.rooms.west = true;
