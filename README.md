@@ -11,7 +11,7 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - Walk up to a machine to pick up what it makes; it stacks up in your arms.
 - Walk to the orange **Drop** mat to put it on the counter. Customers queue up and take what they want.
 - Stand on the green **Serve** mat so they can pay, then walk onto the yellow **Money** mat to pick up the coins. They pile up on your back.
-- Stand still on a square to spend the coins on your back (a quick walk across one spends nothing; a square takes about 4 seconds to fill): new machines, faster machines, carrying more, running shoes, up to 8 workers who carry for you (the square appears after your first 5 sales), and a cashier who serves for you.
+- Stand still on a square to spend the coins on your back (a quick walk across one spends nothing; a square takes about 2 seconds to fill): new machines, faster machines, carrying more, running shoes, up to 8 workers who carry for you (the square appears after your first 5 sales), and a cashier who serves for you.
 - **Belts** (after 15 sales) carry from a machine to the counter by themselves, and to the second counter too once it's open. Helpers take things to whichever counter has less.
 - **Drive-through** (after 3 machines): cars queue on the road and buy several things at once for 1.5 times the price.
 - **Tastier food / Shinier rocks / Better tools** raise prices, and **Bigger shop** lets more customers queue.

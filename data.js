@@ -62,7 +62,7 @@ export const WORLDS = [
       { name: 'Fish', item: ['camp', 'fish-large'], src: ['camp', 'campfire-fishing-stand'], icon: 'fish-large' },
       { name: 'Planks', item: ['camp', 'resource-planks'], src: ['camp', 'workbench'], icon: 'resource-planks' },
       { name: 'Metal', item: ['camp', 'metal-panel'], src: ['camp', 'workbench-anvil'], icon: 'metal-panel' },
-      { name: 'Tents', item: ['camp', 'tent'], src: ['camp', 'tent-canvas'], icon: 'tent' },
+      { name: 'Tents', item: ['camp', 'tent-canvas'], src: ['camp', 'tent-canvas'], icon: 'tent-canvas' },
     ]),
     recipes: recipes([
       { name: 'Campfire kits', item: ['camp', 'campfire-pit'], src: ['camp', 'workbench-grind'], icon: 'campfire-pit' },

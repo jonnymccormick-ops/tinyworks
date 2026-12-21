@@ -893,7 +893,7 @@ function padDefs() {
   if (wd.id === 'camp') {
     if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: 'Sharper axe', glyph: 'axe', done: () => { s.axe++; play('boost'); } });
     HUT_AT.forEach(([x, z], k) => {
-      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: 'Woodcutter hut', icon: 'tent', big: true, done: () => { s.huts[k] = 1; buildHuts(); play('unlock'); } });
+      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: 'Woodcutter hut', icon: 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); play('unlock'); } });
       if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
     });
   }
@@ -922,7 +922,7 @@ function refreshPads() {
   for (const id in pads) if (pads[id].ctx) drawPad(pads[id]);
 }
 let payFx = 0;
-const PAD_WAIT = 0.9, PAD_TIME = 4; // stand still this long before paying starts; a square takes this long to fill
+const PAD_WAIT = 0.5, PAD_TIME = 2.2; // stand still this long before paying starts; a square takes this long to fill
 function payPad(pad, dt) {
   const s = sw(), d = pad.def, paid = s.paid[d.id] || 0, left = d.cost - paid;
   if (left <= 0) { finishPad(pad); return; }
@@ -1892,6 +1892,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, thieves: () => thieves, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);
