@@ -588,6 +588,8 @@ function updateWorkers(dt) {
       const there = walkTo(wk, tr.x + 0.55, tr.z + 0.3, sp, dt);
       if (there) { serveActions(wk, dt, cap, false); if (wk.stack.length + wk.incoming >= cap || (s.tray[wk.target] === 0 && wk.incoming === 0 && wk.stack.length)) wk.state = 'toCounter'; else if (s.tray[wk.target] === 0 && !wk.stack.length && !wk.incoming) { wk.state = 'idle'; wk.wait = 0.5; } }
     } else if (wk.state === 'toCounter') {
+      const need = wk.stack.map(p => recNeed(p)).find(Boolean);
+      if (need) { const m = INMAT(need.k); if (walkTo(wk, m.x + 0.3, m.z + 0.3, sp, dt)) { if (!feedRecipes(wk, false)) wk.skipRec = gameT; } if (!(wk.skipRec > gameT - 2)) { placeStack(wk); continue; } }
       const dp = CT[s.counter2 ? wk.ci || 0 : 0].drop, there = walkTo(wk, dp.x - 0.35, dp.z + 0.55, sp, dt);
       if (there) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'idle'; wk.wait = 0.2; wk.target = -1; } }
     }
@@ -793,8 +795,22 @@ function beltTexture() {
   return beltTexBase;
 }
 const BRANCH_X = 1.9; // the belt to the second counter leaves the main one here and runs south
+const KITCHEN_X = -0.05, KITCHEN_END_Z = -7.0; // and this one runs north to the recipe stations
+const REC_WANT = 4; // keep this many of each ingredient in a recipe station
+// a built recipe station that is short of ingredient p, counting what's already on its way
+function recNeed(p, extra = 0) {
+  const s = sw();
+  for (let k = 6; k < 8; k++) {
+    if (!s.mach[k]) continue;
+    const j = D.prod(S.world, k).in.indexOf(p); if (j < 0) continue;
+    const coming = beltItems.filter(it => it.rec && it.rec.k === k && it.rec.j === j).length + extra;
+    if (s.recIn[k - 6][j] + coming < REC_WANT) return { k, j };
+  }
+  return null;
+}
 function beltPath(i, ci = 0) {
   const tr = TRAY(i);
+  if (ci === 'k') return [new THREE.Vector3(tr.x, 0.25, tr.z), new THREE.Vector3(tr.x, BELT_Y, tr.z), new THREE.Vector3(tr.x, BELT_Y, TRUNK_Z), new THREE.Vector3(KITCHEN_X, BELT_Y, TRUNK_Z), new THREE.Vector3(KITCHEN_X, BELT_Y, KITCHEN_END_Z)];
   if (ci) return [new THREE.Vector3(tr.x, 0.25, tr.z), new THREE.Vector3(tr.x, BELT_Y, tr.z), new THREE.Vector3(tr.x, BELT_Y, TRUNK_Z), new THREE.Vector3(BRANCH_X, BELT_Y, TRUNK_Z), new THREE.Vector3(BRANCH_X, BELT_Y, CT[1].z - 0.15)];
   return [new THREE.Vector3(tr.x, 0.25, tr.z), new THREE.Vector3(tr.x, BELT_Y, tr.z), new THREE.Vector3(tr.x, BELT_Y, TRUNK_Z), new THREE.Vector3(TRUNK_END_X, BELT_Y, TRUNK_Z), new THREE.Vector3(TRUNK_END_X, BELT_Y, COUNTER.z + 0.15)];
 }
@@ -829,6 +845,7 @@ function buildBelts() {
   beltSegment(a, b); beltSegment(b, c);
   for (let x = minX + 0.6; x < TRUNK_END_X; x += 2.2) beltPost(x, TRUNK_Z);
   beltPost(TRUNK_END_X, TRUNK_Z);
+  if (s.mach[6] && on.some((b, i) => b && i < 4)) { beltSegment(new THREE.Vector3(KITCHEN_X, BELT_Y, TRUNK_Z), new THREE.Vector3(KITCHEN_X, BELT_Y, KITCHEN_END_Z)); beltPost(KITCHEN_X, -1.9); beltPost(KITCHEN_X, -6.4); }
   if (s.counter2) { beltSegment(new THREE.Vector3(BRANCH_X, BELT_Y, TRUNK_Z), new THREE.Vector3(BRANCH_X, BELT_Y, CT[1].z - 0.15)); beltPost(BRANCH_X, 2.1); beltPost(BRANCH_X, 6.0); }
 }
 function updateBelts(dt) {
@@ -839,10 +856,11 @@ function updateBelts(dt) {
     beltTimers[i] -= dt;
     if (beltTimers[i] <= 0 && s.tray[i] > 0) {
       beltTimers[i] = 0.45; s.tray[i]--; syncTray(i);
-      const ci = pickCi(i, beltTimers.last && beltTimers.last[i]); (beltTimers.last || (beltTimers.last = []))[i] = ci;
+      const rec = recNeed(i);
+      const ci = rec ? 'k' : pickCi(i, beltTimers.last && beltTimers.last[i]); if (!rec) (beltTimers.last || (beltTimers.last = []))[i] = ci;
       const pth = beltPath(i, ci), o = getItem(i);
       let total = 0; for (let k = 1; k < pth.length; k++) total += pth[k].distanceTo(pth[k - 1]);
-      beltItems.push({ o, p: i, pth, d: 0, total, ci });
+      beltItems.push({ o, p: i, pth, d: 0, total, ci: rec ? 0 : ci, rec });
     }
   });
   for (let k = beltItems.length - 1; k >= 0; k--) {
@@ -850,6 +868,7 @@ function updateBelts(dt) {
     if (it.d >= it.total) {
       beltItems.splice(k, 1);
       const p = it.p, from = it.o.position.clone(); freeItem(p, it.o);
+      if (it.rec) { const { k, j } = it.rec; fly(p, from, () => new THREE.Vector3(SLOTS[k][0], 1.0, SLOTS[k][1]), 0.45, 'feed', () => { s.recIn[k - 6][j] = Math.min(8, s.recIn[k - 6][j] + 1); }); continue; }
       const ci = it.ci || 0, st = stockArr(ci);
       fly(p, from, () => { const c = counterSpot(p, Math.min(st[p], 7), ci); return new THREE.Vector3(c.x, c.y, c.z); }, 0.25, ci ? 'stock2' : 'stock', () => { st[p]++; syncCounter(p, ci); });
       continue;
@@ -867,7 +886,7 @@ function padDefs() {
   const built = s.mach.slice(0, 6).filter(Boolean).length;
   if (s.mach[3] && !s.rooms.west) out.push({ id: 'west', x: GPAD.west[0], z: GPAD.west[1], cost: D.ROOMS.west.cost, label: 'West wing', glyph: 'door', done: () => { s.rooms.west = true; buildRooms(); play('world'); } });
   if (s.mach[4] && !s.rooms.kitchen) out.push({ id: 'kitchen', x: GPAD.kitchen[0], z: GPAD.kitchen[1], cost: D.ROOMS.kitchen.cost, label: 'Back kitchen', glyph: 'door', done: () => { s.rooms.kitchen = true; buildRooms(); play('world'); } });
-  if (s.rooms.kitchen) for (let k = 6; k < 8; k++) if (!s.mach[k] && (k === 6 || s.mach[6])) { const r = D.prod(w, k); out.push({ id: `m${k}`, x: SLOTS[k][0], z: SLOTS[k][1] + 0.2, cost: r.build, label: r.name, icon: r.icon, big: true, done: () => { s.mach[k] = 1; refreshMachines(); play('unlock'); } }); }
+  if (s.rooms.kitchen) for (let k = 6; k < 8; k++) if (!s.mach[k] && (k === 6 || s.mach[6])) { const r = D.prod(w, k); out.push({ id: `m${k}`, x: SLOTS[k][0], z: SLOTS[k][1] + 0.2, cost: r.build, label: r.name, icon: r.icon, big: true, done: () => { s.mach[k] = 1; refreshMachines(); buildBelts(); play('unlock'); } }); }
   if (s.cashier && !s.counter2 && built >= 4) out.push({ id: 'counter2', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.ROOMS.south.cost, label: 'Second counter', glyph: 'shop', big: true, done: () => { s.rooms.south = true; s.counter2 = true; buildRooms(); buildCounter(1); buildBelts(); play('world'); } });
   if (s.counter2 && !s.cashier2) out.push({ id: 'cash2', x: 2.6, z: 6.4, cost: D.CASHIER2_COST, label: 'Cashier 2', glyph: 'coin', done: () => { s.cashier2 = true; addCashier(true, 1); play('hire'); } });
   if (s.sold >= 20 && !s.mech && (s.fixed || 0) >= 1) out.push({ id: 'mech', x: 0.6, z: 3.6, cost: D.MECHANIC_COST, label: 'Mechanic', glyph: 'person', done: () => { s.mech = true; addMechanic(); play('hire'); } });
