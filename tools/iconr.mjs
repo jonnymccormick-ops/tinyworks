@@ -3,7 +3,7 @@ import fs from 'fs';
 const api = await boot({});
 const THREE = await import('three');
 const out = [];
-for (const w of [0, 1, 2, 3, 4]) {
+for (const w of (process.env.WORLDS || "0,1,2,3,4,5,6,7").split(",").map(Number)) {
   if (w) { await api.goWorld(w, false); await new Promise(r => setTimeout(r, 300)); }
   const wd = api.D.WORLDS[w];
   for (const l of [...wd.lines, ...wd.recipes]) {

@@ -189,6 +189,9 @@ function worldModels(w) {
     snack: [['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'box-small'], ['factory', 'box-large'], ['factory', 'cone'], ['shop', 'display-bread'], ['shop', 'display-fruit'], ['shop', 'shelf-boxes'], ['shop', 'freezers-standing'], ['shop', 'wall'], ['shop', 'wall-window'], ['shop', 'gacha-machine']],
     space: [['space', 'turret_single'], ['space', 'turret_double'], ['space', 'weapon_gun'], ['space', 'rock_largeA'], ['space', 'rocket_baseA'], ['space', 'rocket_fuelA'], ['space', 'rocket_sidesA'], ['space', 'rocket_topA'], ['space', 'platform_large'], ['space', 'crater'], ['space', 'craterLarge'], ['space', 'rock_largeB'], ['space', 'structure_detailed']],
     farm: [['camp', 'tree'], ['camp', 'fence'], ['camp', 'fence-doorway'], ['camp', 'grass-large'], ['camp', 'structure'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tool-hoe'], ['food', 'apple'], ['camp', 'tree-autumn'], ['camp', 'box-large']],
+    pirate: [['pirate', 'palm-straight'], ['pirate', 'palm-bend'], ['pirate', 'rocks-sand-a'], ['pirate', 'rocks-sand-b'], ['pirate', 'ship-small'], ['pirate', 'hole'], ['pirate', 'boat-row-small'], ['pirate', 'cannon'], ['pirate', 'structure'], ['pirate', 'structure-roof'], ['pirate', 'tool-shovel'], ['pirate', 'flag-pirate-high'], ['pirate', 'barrel'], ['pirate', 'crate']],
+    town: [['city', 'building-type-a'], ['city', 'building-type-c'], ['city', 'building-type-e'], ['city', 'building-type-g'], ['city', 'building-type-k'], ['city', 'building-type-m'], ['city', 'tree-large'], ['city', 'tree-small'], ['city', 'planter'], ['cars', 'delivery']],
+    race: [['toycar', 'gate-finish'], ['cars', 'race'], ['cars', 'race-future'], ['cars', 'sedan'], ['cars', 'taxi'], ['cars', 'van'], ['cars', 'cone'], ['cars', 'debris-tire']],
     robot: [['factory', 'machine-fortified'], ['factory', 'pipe-large-long'], ['factory', 'structure-yellow-tall'], ['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'warning-orange'], ['factory', 'box-large'], ['factory', 'cone'], ['factory', 'conveyor-stripe']],
     camp: [['camp', 'tool-axe'], ['camp', 'fence-doorway'], ['camp', 'tent-canvas'], ['camp', 'tree'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tree-autumn'], ['camp', 'grass-large'], ['camp', 'fence'], ['camp', 'campfire-pit'], ['camp', 'rock-flat-grass'], ['camp', 'box-large']],
   }[wd.id];
@@ -254,7 +257,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
-  crows = []; scarecrows = []; genObj = null; solars = []; powerTag = null; pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
+  boats = []; shoreGuns = []; balls = []; sea = null; houses = []; vans = []; racers = []; pits = []; crows = []; scarecrows = []; genObj = null; solars = []; powerTag = null; pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
   for (const k in itemPool) delete itemPool[k];
   $('tags').innerHTML = '';
@@ -277,6 +280,9 @@ function buildWorld() {
   if (id === 'camp' || id === 'farm') buildCamp();
   if (id === 'farm') buildFarm();
   if (id === 'robot') buildRobot();
+  if (id === 'pirate') buildPirate();
+  if (id === 'town') buildTown();
+  if (id === 'race') buildRace();
   // counters
   counterStacks = [[], []]; pileGroups = [];
   buildCounter(0); if (s.counter2) buildCounter(1);
@@ -348,6 +354,16 @@ function buildDecor(id) {
     [[-7.8, -5.4], [-8.4, 0.6], [-7.6, 5.0], [0.5, -10.6], [-3.5, -10.8], [3.5, 10.9], [-3.0, 10.7]].forEach(([x, z], k) => add(inst('camp', k % 2 ? 'tree-autumn' : 'tree', rnd(1.4, 2.0)), x, 0, z, rnd(0, 6)));
     for (let x = -6.5; x <= 4.5; x += 1) add(inst('camp', 'fence', 1), x, 0, 10.3);
     for (let k = 0; k < 12; k++) add(inst('camp', 'grass-large', 0.5), rnd(-7.5, 5.5), 0, k % 2 ? rnd(-11, -10.2) : rnd(10.5, 11.2), rnd(0, 6));
+  } else if (id === 'pirate') {
+    add(inst('pirate', 'flag-pirate-high', 2.4), -7.6, 0, -5.4);
+    add(inst('pirate', 'barrel', 0.6), -7.7, 0, -3.6); add(inst('pirate', 'crate', 0.6), -7.8, 0, -4.4);
+    add(inst('pirate', 'palm-straight', 2.4), -8.4, 0, 3.6); add(inst('pirate', 'palm-bend', 2.4), 2.0, 0, -10.6, 2);
+  } else if (id === 'town') {
+    for (const [x, z] of [[-8.2, -5.0], [-8.4, 1.0], [0.5, -10.6], [-3.5, -10.8], [3.5, 10.9], [-3.0, 10.7]]) add(inst('city', 'tree-small', 1.5), x, 0, z, rnd(0, 6));
+    add(inst('city', 'planter', 0.9), 2.3, 0, -4.9); add(inst('city', 'planter', 0.9), -7.8, 0, -3.0);
+  } else if (id === 'race') {
+    for (const [x, z] of [[-7.8, -5.2], [-7.6, 4.8], [2.3, -4.9]]) { for (let k = 0; k < 3; k++) add(inst('cars', 'debris-tire', 0.5), x, k * 0.18, z); }
+    add(inst('cars', 'cone', 0.45), 3.4, 0, 10.6); add(inst('cars', 'cone', 0.45), -3.4, 0, 10.6);
   } else if (id === 'robot') {
     for (const [x, z] of [[-4.6, -5.4], [-4.6, 5.6], [6.2, -5.4], [6.2, 5.6]]) add(inst('factory', 'structure-yellow-tall', 1.6), x, 0, z);
     add(inst('factory', 'robot-arm-a', 2.0), -7.9, 0, -6.2);
@@ -401,7 +417,7 @@ function addCashier(pop, ci = 0) {
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
 }
 // the jelly tank and the log pile only show up once a cannon or a hut is there to fill them
-const fedByBuilding = () => isCamp() || isFarm() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : true;
+const fedByBuilding = () => isCamp() || isFarm() || isPirate() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : true;
 const slotOn = i => sw().mach[i] > 0 && !(D.prod(S.world, i).wild && !fedByBuilding());
 function refreshMachines(first) {
   const s = sw();
@@ -595,10 +611,11 @@ function collectPile(ci = 0) {
 // ---------- workers ----------
 function updateWorkers(dt) {
   const s = sw(), cap = D.workerCarry(s.bag), sp = 2.4;
-  workers.forEach((wk, idx) => { wk.hunter = hasField() && idx % 2 === 0; });
+  workers.forEach((wk, idx) => { wk.hunter = hasField() && !isTown() && idx % 2 === 0; });
   for (const wk of workers) {
     if (wk.a) wk.a.mixer.update(dt);
     if (wk.hunter && isRobot()) { if (updateBot(wk, dt, cap)) { placeStack(wk); continue; } }
+    else if (wk.hunter && isRace()) { if (updateCrew(wk, dt, cap)) { placeStack(wk); continue; } }
     else if (wk.hunter) { (isForest() ? updateJack : updateTrooper)(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
     if (wk.state === 'idle') {
       moveAnim(wk, false, dt);
@@ -919,11 +936,11 @@ function padDefs() {
     out.push({ id: `m${i}`, x, z: z + 0.2, cost: wd.lines[i].build, label: wd.lines[i].name, icon: wd.lines[i].icon, big: true, done: () => { s.mach[i] = 1; refreshMachines(); play('unlock'); } });
   }
   if (s.sold >= 3) s.mach.forEach((lvl, i) => {
-    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].chop || wd.lines[i].pick ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
+    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].dig ? 'More treasure' : wd.lines[i].chop || wd.lines[i].pick ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
   });
   if (s.sold >= 5 && s.bag < D.BAG.length - 1) out.push({ id: `bag-${s.bag}`, x: GPAD.bag[0], z: GPAD.bag[1], cost: D.bagCost(s.bag), label: `Carry ${D.BAG[s.bag + 1]}`, glyph: 'bag', done: () => { s.bag++; play('boost'); } });
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
-  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 ? 'Helper' : { space: 'Laser trooper', camp: 'Lumberjack', farm: 'Fruit picker', robot: 'Robot helper' }[wd.id]) : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
+  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 || wd.id === 'town' ? 'Helper' : { space: 'Laser trooper', camp: 'Lumberjack', farm: 'Fruit picker', robot: 'Robot helper', pirate: 'Deckhand', race: 'Pit crew', town: 'Helper' }[wd.id]) : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
   if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && slotOn(i) && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
   if (wd.id === 'space') {
@@ -942,15 +959,22 @@ function padDefs() {
       if (!s.solar[k] && (k ? s.solar[k - 1] : s.sold >= 10)) out.push({ id: `sol${k}`, x: x - 1.4, z, cost: D.solarCost(k), label: 'Solar panel', glyph: 'star', big: true, done: () => { s.solar[k] = 1; buildSolars(); play('unlock'); } });
     });
   }
-  if (wd.id === 'camp' || wd.id === 'farm') {
-    if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: wd.id === 'farm' ? 'Faster picking' : 'Sharper axe', glyph: wd.id === 'farm' ? 'up' : 'axe', done: () => { s.axe++; play('boost'); } });
+  if (wd.id === 'pirate') SHORE_AT.forEach(([x, z], k) => {
+    if (!s.shore[k] && (k ? s.shore[k - 1] : s.sold >= 12)) out.push({ id: `shore${k}`, x: x - 0.2, z, cost: D.shoreCannonCost(k), label: 'Shore cannon', glyph: 'star', big: true, done: () => { s.shore[k] = 1; buildShoreGuns(); play('unlock'); } });
+  });
+  if (wd.id === 'town') VAN_PARK.forEach(([x, z], k) => {
+    if (!s.vans[k] && (k ? s.vans[k - 1] : s.delivered >= 1)) out.push({ id: `van${k}`, x, z, cost: D.vanCost(k), label: 'Delivery van', glyph: 'car', big: true, done: () => { s.vans[k] = 1; buildVans(); play('unlock'); } });
+  });
+  if (wd.id === 'race' && s.boxes < D.BOXES && s.pits >= 3) { const [x, z] = PIT_AT[s.boxes]; out.push({ id: `box${s.boxes}`, x: x - 0.4, z, cost: D.boxCost(s.boxes), label: 'Pit box', glyph: 'car', big: true, done: () => { s.boxes++; buildPits(); play('unlock'); } }); }
+  if (wd.id === 'camp' || wd.id === 'farm' || wd.id === 'pirate') {
+    if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: wd.id === 'farm' ? 'Faster picking' : wd.id === 'pirate' ? 'Bigger shovel' : 'Sharper axe', glyph: wd.id === 'camp' ? 'axe' : 'up', done: () => { s.axe++; play('boost'); } });
     HUT_AT.forEach(([x, z], k) => {
-      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: wd.id === 'farm' ? 'Picker shed' : 'Woodcutter hut', icon: wd.id === 'farm' ? 'apple' : 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); refreshMachines(); refreshPads(); play('unlock'); } });
+      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: wd.id === 'farm' ? 'Picker shed' : wd.id === 'pirate' ? 'Digger shack' : 'Woodcutter hut', icon: wd.id === 'farm' ? 'apple' : wd.id === 'pirate' ? 'chest' : 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); refreshMachines(); refreshPads(); play('unlock'); } });
       if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: wd.id === 'farm' ? 'Bigger shed' : 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
     });
   }
   if (wd.id === 'snack' && built >= 3 && !s.drive) out.push({ id: 'drive', x: GPAD.drive[0], z: GPAD.drive[1], cost: D.DRIVE_COST, label: 'Drive-through', glyph: 'car', big: true, done: () => { s.drive = true; buildDrive(); play('unlock'); } });
-  if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools', farm: 'Juicier fruit', robot: 'Shinier parts' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
+  if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools', farm: 'Juicier fruit', robot: 'Shinier parts', pirate: 'Shinier gold', town: 'Fancier wrapping', race: 'Better parts' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
   if (built >= 3 && s.shop < D.SHOP.length - 1) out.push({ id: `shop-${s.shop}`, x: GPAD.shop[0], z: GPAD.shop[1], cost: D.shopCost(s.shop), label: 'Bigger shop', glyph: 'shop', done: () => { s.shop++; play('boost'); } });
   if (s.mach[5] && D.WORLDS[w + 1] && !S.worlds[w + 1].open) out.push({ id: 'world', x: GPAD.world[0], z: GPAD.world[1], cost: D.NEXT_WORLD_COST, label: D.WORLDS[w + 1].name, glyph: 'star', big: true, done: () => { S.worlds[w + 1].open = true; save(); setTimeout(() => goWorld(w + 1, true), 400); } });
   return out;
@@ -1032,6 +1056,8 @@ function pickGoal() {
   const front = customers.find(c => c.state !== 'leave' && !c.ci);
   const near = (x, z) => dist2(car.o.position, x, z) < 1.2;
   if (powerOut()) return { x: car.stack.includes(0) ? GEN.x : TRAY(0).x, z: car.stack.includes(0) ? GEN.z : TRAY(0).z, msg: car.stack.includes(0) ? 'Put the batteries in the generator' : 'Power cut! Grab batteries for the generator', always: true };
+  if (isTown()) { const h = houses.find(h => h.order && !h.order.van && h.order.wants.some(w => w.got < w.qty && car.stack.includes(w.p))); if (h) { const d = doorOf(h); return dist2(car.o.position, d.x, d.z) < 0.8 ? null : { x: d.x, z: d.z, msg: 'Take the order to the house on the orange Deliver mat' }; } }
+  if (isRace()) { const p = pits.find(p => p.car && p.car.state === 'wait' && p.car.wants.some(w => w.got < w.qty && car.stack.includes(w.p))); if (p) return dist2(car.o.position, p.x - 1.8, p.z) < 0.8 ? null : { x: p.x - 1.8, z: p.z, msg: 'Stand on the red Pit mat to fix the race car' }; }
   const crow = isFarm() && s.shooed < 3 && crows.find(c => c.state === 'eat');
   if (crow) return { x: crow.tree.x, z: crow.tree.z, msg: 'A crow is eating your apples! Run to the tree to shoo it', always: true };
   const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
@@ -1047,7 +1073,7 @@ function pickGoal() {
   if (fw && !car.stack.includes(fw.p) && s.tray[fw.p] > 0 && !s.belt[fw.p]) { const tr = TRAY(fw.p); if (!near(tr.x, tr.z)) return { x: tr.x, z: tr.z, msg: `The customer wants ${D.prod(S.world, fw.p).name.toLowerCase()}` }; }
   if (car.stack.length && (car.full || !s.tray.some((n, i) => s.mach[i] && n > 0) || car.stack.length >= 3)) return near(DROP.x, DROP.z) ? null : { x: DROP.x, z: DROP.z, msg: 'Put it on the counter at the orange Drop mat' };
   const wl = D.prod(S.world, 0);
-  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : isFarm() ? 'apple barrel' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
+  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : isFarm() ? 'apple barrel' : isPirate() ? 'treasure pile' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
   const pd = Object.values(pads).map(p => p.def).filter(d => s.coins + (s.paid[d.id] || 0) >= d.cost).sort((a, b) => a.cost - b.cost)[0];
   if (pd && !car.stack.length) return { x: pd.x, z: pd.z, msg: `Stand on the square to buy ${pd.label}` };
   if (!car.full) {
@@ -1055,7 +1081,7 @@ function pickGoal() {
     if (best >= 0) { const tr = TRAY(best); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: s.sold < 3 ? `Walk to the ${D.prod(S.world, best).name.toLowerCase()} to pick them up` : '' }; }
     if (isForest()) {
       const t = standingTree(car.o.position.x, car.o.position.z, 40);
-      if (t) return dist2(car.o.position, t.x, t.z) < 1.8 ? null : { x: t.x, z: t.z, msg: s.chopped < 5 ? (isFarm() ? 'Stand next to an apple tree to pick its apples' : 'Stand next to a tree to chop it') : '' };
+      if (t) return dist2(car.o.position, t.x, t.z) < 1.8 ? null : { x: t.x, z: t.z, msg: s.chopped < 5 ? (isPirate() ? 'Stand on a red X to dig up treasure' : isFarm() ? 'Stand next to an apple tree to pick its apples' : 'Stand next to a tree to chop it') : '' };
     }
     if (isSpace()) {
       let gj = null, gd = 1e9; for (const g of gjelly) { const d = dist2(car.o.position, g.o.position.x, g.o.position.z); if (d < gd) { gd = d; gj = g; } }
@@ -1254,7 +1280,7 @@ function updateEvents(dt) {
   }
   // thieves
   const stockTotal = s.stock.reduce((a, b) => a + b, 0);
-  if (W().id !== 'space' && W().id !== 'farm' && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
+  if (!['space', 'farm', 'pirate'].includes(W().id) && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
     thiefT -= dt;
     if (thiefT <= 0) {
       const n = s.sold >= 80 && Math.random() < 0.35 ? 2 + (s.sold >= 200 && Math.random() < 0.4 ? 1 : 0) : 1;
@@ -1291,21 +1317,23 @@ function spawnGold(i) {
 const MAX_THIEVES = 3;
 const THIEF_SPOTS = [[2.6, -0.8], [3.4, -0.8], [5.7, -1.7]];
 const thiefHome = () => W().id !== 'snack' ? { x: QX + 1.3, z: 12 } : { x: 7.2, z: 7.5 };
-function spawnThief(k = 0) {
-  const wd = W(), o = inst(wd.thief[0], wd.thief[1], 0.75), home = thiefHome();
+function spawnThief(k = 0, from = null) {
+  const wd = W(), o = inst(wd.thief[0], wd.thief[1], 0.75), home = from || thiefHome();
   add(o, home.x + k * 0.6, 0, home.z - 1 + k * 0.4, Math.PI);
   const mask = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.05), new THREE.MeshBasicMaterial({ color: 0x1a1020 }));
   mask.position.set(0, o.userData.h * 0.78, 0.2); o.add(mask);
   const used = thieves.map(t => t.spot), spot = THIEF_SPOTS.findIndex((_, i) => !used.includes(i));
-  const thief = { o, a: animated(o), stack: [], h: o.userData.h, state: 'in', tick: 0, spot: Math.max(0, spot), tag: document.createElement('div') };
+  const thief = { o, a: animated(o), stack: [], h: o.userData.h, state: 'in', tick: 0, spot: Math.max(0, spot), home: from, tag: document.createElement('div') };
   thief.tag.className = 'tag sad'; thief.tag.innerHTML = '<span>Thief! Catch them!</span>'; tags.appendChild(thief.tag);
   thieves.push(thief);
+  return thief;
   play('clink', { rate: 0.7 });
 }
 function updateThief(t, dt) {
   const s = sw();
   if (t.a) t.a.mixer.update(dt);
-  if (t.state === 'in') { const [sx, sz] = THIEF_SPOTS[t.spot]; if (walkTo(t, sx, sz, 2.1, dt)) t.state = 'steal'; }
+  const go = hasField() ? walkVia : walkTo;
+  if (t.state === 'in') { const [sx, sz] = THIEF_SPOTS[t.spot]; if (go(t, sx, sz, 2.1, dt)) t.state = 'steal'; }
   else if (t.state === 'steal') {
     t.tick -= dt;
     if (t.tick <= 0) {
@@ -1315,7 +1343,7 @@ function updateThief(t, dt) {
       else t.state = 'run';
     }
   } else if (t.state === 'run' || t.state === 'caught') {
-    const home = thiefHome(), there = walkTo(t, home.x, home.z, t.state === 'caught' ? 3.2 : 2.3, dt);
+    const home = t.home || thiefHome(), there = go(t, home.x, home.z, t.state === 'caught' ? 3.2 : 2.3, dt);
     if (there) { root.remove(t.o); t.tag.remove(); for (const v of t.vis || []) freeItem(v.p, v.o); thieves.splice(thieves.indexOf(t), 1); return; }
   }
   placeStack(t);
@@ -1445,8 +1473,12 @@ function nearestAlien(x, z, maxD, filter) {
 // walk somewhere, going through the gate when crossing the fence
 function walkVia(car, x, z, sp, dt) {
   const p = car.o.position, inA = p.x > GATE.x - 0.05, inB = x > GATE.x - 0.05;
-  if (inA !== inB && !(p.z > GATE.z0 + 0.3 && p.z < GATE.z1 - 0.3 && Math.abs(p.x - GATE.x) < 0.6)) {
-    walkTo(car, GATE.x + (inA ? 0.5 : -0.5), GATE.cz, sp, dt); return false;
+  if (inA !== inB) {
+    // line up with the gate on this side, then walk straight through it
+    const inGap = p.z > GATE.z0 + 0.3 && p.z < GATE.z1 - 0.3 && Math.abs(p.x - GATE.x) < 0.6;
+    if (!inGap) walkTo(car, GATE.x + (inA ? 0.5 : -0.5), GATE.cz, sp, dt);
+    else walkTo(car, GATE.x + (inB ? 0.6 : -0.6), Math.min(GATE.z1 - 0.4, Math.max(GATE.z0 + 0.4, p.z)), sp, dt);
+    return false;
   }
   return walkTo(car, x, z, sp, dt);
 }
@@ -1623,8 +1655,8 @@ function buildHuts() {
   HUT_AT.forEach(([x, z], k) => {
     const lvl = s.huts[k]; if (!lvl) return;
     const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
-    const tent = isFarm() ? inst('camp', lvl > 1 ? 'structure-canvas' : 'structure', lvl > 1 ? 1.4 : 1.2) : inst('camp', lvl > 1 ? 'structure-canvas' : 'tent-canvas', lvl > 1 ? 1.4 : 1.1); g.add(tent);
-    const axe = inst('camp', isFarm() ? 'tool-hoe' : 'tool-axe', 0.5); axe.position.set(0.55, 0, 0.45); axe.rotation.z = 0.4; g.add(axe);
+    const tent = isPirate() ? inst('pirate', lvl > 1 ? 'structure-roof' : 'structure', 1.3) : isFarm() ? inst('camp', lvl > 1 ? 'structure-canvas' : 'structure', lvl > 1 ? 1.4 : 1.2) : inst('camp', lvl > 1 ? 'structure-canvas' : 'tent-canvas', lvl > 1 ? 1.4 : 1.1); g.add(tent);
+    const axe = isPirate() ? inst('pirate', 'tool-shovel', 0.55) : inst('camp', isFarm() ? 'tool-hoe' : 'tool-axe', 0.5); axe.position.set(0.55, 0, 0.45); axe.rotation.z = 0.4; g.add(axe);
     huts.push({ g, axe, k, x, z, t: rnd(0, 1), reveal: 0, swing: 0 });
   });
 }
@@ -1636,6 +1668,7 @@ function standingTree(x, z, maxD) {
 // one log comes off a tree; it falls over when its logs are gone
 function chopLog(t) {
   const s = sw(); t.logs--; t.shake = 1; s.chopped++;
+  if (t.dig) { t.down = D.digRespawn(Math.max(1, s.mach[0])); play('chop', { rate: 0.8 }); return new THREE.Vector3(t.x, 0.5, t.z); }
   if (isFarm()) { // apples come off one by one; the tree stays
     const ap = t.apples[t.logs]; let from = new THREE.Vector3(t.x, 1.4, t.z);
     if (ap) { ap.visible = false; from = ap.getWorldPosition(new THREE.Vector3()); }
@@ -1658,6 +1691,15 @@ function updateCamp(dt) {
   const s = sw(), pp = player.o.position;
   // trees: shaking, falling over and growing back
   for (const t of trees) {
+    if (t.dig) { // a dug-up X comes back somewhere else on the beach
+      if (t.logs <= 0) {
+        t.down -= dt; t.o.visible = false; t.stump.visible = t.down > 3;
+        if (t.down <= 0) { const [nx, nz] = digSpotPos(); t.x = nx; t.z = nz; t.g.position.set(nx, 0, nz); t.logs = 1; t.grow = 0.01; t.o.visible = true; }
+      }
+      if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 1.5); t.o.scale.setScalar(Math.max(0.01, easeBack(t.grow))); }
+      t.shake = Math.max(0, t.shake - dt * 4); t.o.rotation.y = Math.sin(gameT * 30) * 0.2 * t.shake;
+      continue;
+    }
     if (t.logs <= 0 && t.apples.length) { // fruit grows back on the same tree
       t.down -= dt;
       if (t.down <= 0) { t.logs = D.TREE_FRUIT; t.apples.forEach(a => { a.visible = true; a.scale.setScalar(0.01); }); t.grow = 0.01; }
@@ -1675,7 +1717,7 @@ function updateCamp(dt) {
   if (!player.stack.length || player.stack.length + player.incoming < D.BAG[s.bag]) {
     const t = standingTree(pp.x, pp.z, 1.35);
     if (t && player.stack.length + player.incoming < D.BAG[s.bag]) {
-      t.chop += dt / (isFarm() ? D.PICK[s.axe] : D.AXE[s.axe]); t.shake = Math.max(t.shake, 0.4);
+      t.chop += dt / (isPirate() ? D.DIG[s.axe] : isFarm() ? D.PICK[s.axe] : D.AXE[s.axe]); t.shake = Math.max(t.shake, 0.4);
       if (t.chop >= 1) {
         t.chop = 0; const from = chopLog(t);
         player.incoming++; fly(0, from, () => stackTop(player), 0.3, 'stack', () => { player.incoming--; player.stack.push(0); });
@@ -1792,7 +1834,7 @@ function updatePileTag() {
 // ---------- Fruit Farm: crows that eat the apples, and scarecrows ----------
 const isFarm = () => W().id === 'farm';
 const isRobot = () => W().id === 'robot';
-const isForest = () => isCamp() || isFarm();
+const isForest = () => isCamp() || isFarm() || isPirate();
 const SCARE_AT = [[8.3, -3.4], [11.3, 1.5], [8.4, 4.9]];
 let crows = [], scarecrows = [], crowT = 10;
 const crowMat = new THREE.MeshLambertMaterial({ color: 0x2b2633 }), beakMat = new THREE.MeshLambertMaterial({ color: 0xffa630 });
@@ -2002,6 +2044,335 @@ function updateBot(wk, dt, cap) {
   return false;
 }
 
+// ---------- shared bits for the newer worlds ----------
+const isPirate = () => W().id === 'pirate';
+const isTown = () => W().id === 'town';
+const isRace = () => W().id === 'race';
+function fieldGround(color) {
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.x1 - FIELD.x0, FIELD.z1 - FIELD.z0), new THREE.MeshLambertMaterial({ color }));
+  fg.rotation.x = -Math.PI / 2; fg.position.set((FIELD.x0 + FIELD.x1) / 2, 0.003, (FIELD.z0 + FIELD.z1) / 2); fg.receiveShadow = true; root.add(fg);
+  return fg;
+}
+// a simple fence along the field's edge, with a gap for the gate
+function fenceLine(postColor, railColor) {
+  const postM = new THREE.MeshLambertMaterial({ color: postColor }), railM = new THREE.MeshLambertMaterial({ color: railColor });
+  for (const [z0, z1] of [[FIELD.z0 + 1.2, GATE.z0], [GATE.z1, FIELD.z1 - 1.0]]) {
+    for (const y of [0.35, 0.65]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, z1 - z0), railM); r.position.set(GATE.x, y, (z0 + z1) / 2); root.add(r); }
+    for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / Math.max(1, Math.round((z1 - z0) / 1.4))) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), postM); p.position.set(GATE.x, 0.42, z); p.castShadow = true; root.add(p); }
+  }
+}
+function attachTag(cls) { const t = document.createElement('div'); t.className = 'tag' + (cls ? ' ' + cls : ''); tags.appendChild(t); return t; }
+function moveTag(t, x, y, z) { const at = toScreen(new THREE.Vector3(x, y, z)), r = view.getBoundingClientRect(); t.style.transform = `translate(${at.x - r.left}px,${at.y - r.top}px) translate(-50%,-100%)`; }
+const wantsHtml = (wants, left) => wants.map(w => `<img src="./icons/${D.prod(S.world, w.p).icon}.png" alt=""><span>${w.got}/${w.qty}</span>`).join('') + (left !== undefined && left < 20 ? `<span class="tm">${Math.ceil(left)}s</span>` : '');
+// hand over one wanted thing from a stack of carried things
+function giveWant(car, wants, x, z, isPlayer) {
+  for (const w of wants) {
+    if (w.got >= w.qty) continue;
+    const idx = car.stack.lastIndexOf(w.p); if (idx < 0) continue;
+    car.stack.splice(idx, 1); w.got++;
+    fly(w.p, stackTop(car), () => new THREE.Vector3(x, 0.8, z), 0.25, 'give', null);
+    if (isPlayer) play('tap', { gap: 40, rate: 1.1 });
+    return true;
+  }
+  return false;
+}
+function orderWants(max) {
+  const built = builtLines().filter(p => p < 6 || sw().mach[p]); if (!built.length) return [];
+  const ps = built.length >= 2 && Math.random() < 0.45 ? [...built].sort(() => Math.random() - 0.5).slice(0, 2) : [pick(built)];
+  return ps.map(p => ({ p, qty: 1 + Math.floor(Math.random() * Math.min(max, 1 + Math.floor(sw().sold / 25))), got: 0 }));
+}
+function payOut(v, x, z, label) {
+  const s = sw(); s.coins += v;
+  const from = new THREE.Vector3(x, 1.2, z);
+  for (let k = 0; k < Math.min(8, 2 + Math.floor(Math.log2(1 + v))); k++) coinFly(from, backTop, 0.45, k * 0.05);
+  const at = toScreen(from); floatText(at.x, at.y - 20, `${label} +${D.fmt(v)}`, true); bumpWallet(); play('gift', { gap: 60 });
+  refreshPads();
+}
+
+// ---------- Pirate Cove: digging for treasure, rowboat raids and shore cannons ----------
+const SHORE_AT = [[13.4, -4.3], [13.4, 0.3], [13.4, 4.8]];
+const DIG_AREA = { x0: 7.4, x1: 12.4, z0: -5.8, z1: 5.8 };
+let boats = [], shoreGuns = [], balls = [], boatT = 60, sea = null;
+function digSpotPos() {
+  for (let k = 0; k < 40; k++) {
+    const x = rnd(DIG_AREA.x0, DIG_AREA.x1), z = rnd(DIG_AREA.z0, DIG_AREA.z1);
+    if (z > GATE.z0 - 0.6 && z < GATE.z1 + 0.6 && x < 8.2) continue;
+    if (HUT_AT.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 2.2)) continue;
+    if (trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 2.0)) continue;
+    return [x, z];
+  }
+  return [rnd(DIG_AREA.x0, DIG_AREA.x1), rnd(DIG_AREA.z0, DIG_AREA.z1)];
+}
+function makeX() {
+  const g = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color: 0xd9342b });
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe0c182 })); mound.scale.y = 0.35; g.add(mound);
+  for (const r of [Math.PI / 4, -Math.PI / 4]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.13), red); b.position.y = 0.16; b.rotation.y = r; g.add(b); }
+  g.userData = { h: 0.2, anims: [] };
+  return g;
+}
+function buildPirate() {
+  boats = []; balls = []; boatT = rnd(45, 70);
+  fieldGround(0xf3dc9e);
+  sea = new THREE.Mesh(new THREE.PlaneGeometry(40, 70), new THREE.MeshLambertMaterial({ color: 0x3cb5e0, transparent: true, opacity: 0.92 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(FIELD.x1 + 20, 0.01, 0); root.add(sea);
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 70), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+  foam.rotation.x = -Math.PI / 2; foam.position.set(FIELD.x1 + 0.2, 0.02, 0); root.add(foam); sea.userData.foam = foam;
+  fenceLine(0x8a5a33, 0xc99a62);
+  for (const [x, z, n] of [[7.0, -5.9, 'palm-straight'], [14.0, -6.0, 'palm-bend'], [14.1, 6.0, 'palm-straight'], [7.1, 6.0, 'palm-bend']]) add(inst('pirate', n, 2.4), x, 0, z, rnd(0, 6));
+  add(inst('pirate', 'rocks-sand-a', 1.0), 12.8, 0, -6.0); add(inst('pirate', 'rocks-sand-b', 0.9), 9.0, 0, 6.1);
+  add(inst('pirate', 'ship-small', 4.5), 24, 0, -8, 1.2);
+  trees = []; huts = [];
+  for (let k = 0; k < D.DIG_SPOTS; k++) {
+    const [x, z] = digSpotPos(); const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const o = makeX(); g.add(o);
+    const stump = inst('pirate', 'hole', 0.9); stump.visible = false; g.add(stump);
+    trees.push({ g, o, stump, apples: [], x, z, logs: 1, down: 0, shake: 0, chop: 0, grow: 1, dig: true });
+  }
+  buildHuts(); buildShoreGuns();
+}
+function buildShoreGuns() {
+  for (const c of shoreGuns) root.remove(c.g);
+  shoreGuns = [];
+  SHORE_AT.forEach(([x, z], k) => {
+    if (!sw().shore[k]) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.66, 0.14, 18), new THREE.MeshLambertMaterial({ color: 0x8a5a33 })); plat.position.y = 0.07; g.add(plat);
+    const gun = inst('pirate', 'cannon', 1.0); gun.position.y = 0.14; g.add(gun);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(D.SHORE_RANGE - 0.08, D.SHORE_RANGE, 60), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+    shoreGuns.push({ g, gun, x, z, t: rnd(0, 1), reveal: 0 });
+  });
+}
+function spawnBoat() {
+  const z = rnd(-4.5, 4.5), o = new THREE.Group();
+  const hull = inst('pirate', 'boat-row-small', 1.9); o.add(hull);
+  const wd = W(), crew = [];
+  for (const dz of [-0.3, 0.35]) { const c = inst(wd.thief[0], wd.thief[1], 0.6); c.position.set(0, 0.25, dz); o.add(c); crew.push(c); }
+  o.position.set(FIELD.x1 + 14, 0.05, z + rnd(-3, 3)); o.lookAt(FIELD.x1 + 0.6, 0.05, z); root.add(o);
+  const b = { o, crew, hp: 2, state: 'in', land: { x: FIELD.x1 + 0.7, z }, t: 0, raiders: [], tag: attachTag('sad') };
+  b.tag.innerHTML = '<span>Pirates!</span>';
+  boats.push(b);
+  play('clink', { rate: 0.6 }); const c = centre(); floatText(c.x, c.y - 60, 'Pirate raid!', true);
+}
+function sinkBoat(b) {
+  const s = sw(); b.state = 'sink'; b.t = 0; s.sunk++;
+  const at = toScreen(b.o.position.clone().setY(0.6)); confetti(at.x, at.y, 24); floatText(at.x, at.y - 30, 'Sunk!', true); play('gift');
+  b.tag.className = 'tag happy'; b.tag.innerHTML = '<span>Sunk!</span>';
+  s.coins += 15; refreshPads();
+}
+function updatePirate(dt) {
+  const s = sw();
+  if (sea.userData.foam) sea.userData.foam.material.opacity = 0.5 + Math.sin(gameT * 2) * 0.2;
+  if (s.sold >= 15 && boats.length < 2) { boatT -= dt; if (boatT <= 0) { boatT = D.raidEvery(s.sold) * rnd(0.8, 1.2); spawnBoat(); } }
+  for (let k = boats.length - 1; k >= 0; k--) {
+    const b = boats[k], o = b.o; b.t += dt;
+    if (b.state === 'in') {
+      const dx = b.land.x - o.position.x, dz = b.land.z - o.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.1) {
+        b.state = 'landed';
+        b.crew.forEach((c, i) => { c.visible = false; const t = spawnThief(i, { x: o.position.x - 0.4, z: o.position.z + (i ? 0.5 : -0.5) }); b.raiders.push(t); });
+      } else { const st = Math.min(d, 1.5 * dt); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.z = Math.sin(b.t * 3) * 0.05; }
+    } else if (b.state === 'landed') {
+      if (b.raiders.every(t => !thieves.includes(t))) { b.state = 'out'; b.t = 0; b.crew.forEach(c => { c.visible = true; }); }
+    } else if (b.state === 'out') {
+      o.position.x += 2 * dt; o.rotation.y = Math.PI / 2;
+      if (o.position.x > FIELD.x1 + 16) { root.remove(o); b.tag.remove(); boats.splice(k, 1); continue; }
+    } else if (b.state === 'sink') {
+      o.position.y -= dt * 0.6; o.rotation.z += dt * 0.8;
+      if (b.t > 2) { root.remove(o); b.tag.remove(); boats.splice(k, 1); continue; }
+    }
+    b.tag.style.display = b.state === 'landed' ? 'none' : '';
+    moveTag(b.tag, o.position.x, 1.6, o.position.z);
+  }
+  // shore cannons fire at boats on their way in
+  for (const c of shoreGuns) {
+    if (c.reveal < 1) { c.reveal = Math.min(1, c.reveal + dt * 1.6); c.gun.scale.setScalar(Math.max(0.01, easeBack(c.reveal))); }
+    c.t -= dt;
+    const tgt = boats.filter(b => b.state === 'in' && b.hp > 0).sort((a, b2) => dist2(a.o.position, c.x, c.z) - dist2(b2.o.position, c.x, c.z))[0];
+    if (!tgt || dist2(tgt.o.position, c.x, c.z) > D.SHORE_RANGE ** 2) continue;
+    c.gun.rotation.y = Math.atan2(tgt.o.position.x - c.x, tgt.o.position.z - c.z) - Math.PI / 2;
+    if (c.t > 0) continue;
+    c.t = D.SHORE_RATE;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshLambertMaterial({ color: 0x2b2633 }));
+    ball.position.set(c.x, 0.7, c.z); root.add(ball);
+    balls.push({ m: ball, from: new THREE.Vector3(c.x, 0.7, c.z), b: tgt, t: 0, dur: 0.8 });
+    if (dist2(player.o.position, c.x, c.z) < 100) play('launch', { gap: 300, vol: 0.4, rate: 1.6 });
+  }
+  for (let k = balls.length - 1; k >= 0; k--) {
+    const bl = balls[k]; bl.t += dt;
+    const q = Math.min(1, bl.t / bl.dur), to = bl.b.o.position;
+    bl.m.position.lerpVectors(bl.from, to, q); bl.m.position.y += Math.sin(q * Math.PI) * 2.2;
+    if (q >= 1) {
+      root.remove(bl.m); balls.splice(k, 1);
+      if (bl.b.state === 'in') { bl.b.hp--; bl.b.o.rotation.x = 0.2; play('pop', { gap: 60, rate: 0.6 }); if (bl.b.hp <= 0) sinkBoat(bl.b); }
+    }
+  }
+}
+
+// ---------- Delivery Town: houses order things and you, or a van, take them round ----------
+const HOUSE_AT = [[8.2, -4.5, -1], [8.2, 4.9, -1], [12.9, -4.9, 1], [12.9, -1.6, 1], [12.9, 1.7, 1], [12.9, 5.0, 1]];
+const ROAD_X = 10.55;
+const VAN_PARK = [[ROAD_X, -2.4], [ROAD_X, -0.6], [ROAD_X, 1.2]];
+const HOUSE_MODELS = ['building-type-a', 'building-type-c', 'building-type-e', 'building-type-g', 'building-type-k', 'building-type-m'];
+let houses = [], vans = [], orderT = 8;
+const doorOf = h => ({ x: h.x - h.side * 1.6, z: h.z });
+function buildTown() {
+  houses = []; vans = []; orderT = 6;
+  fieldGround(0x8fd17a);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(1.9, FIELD.z1 - FIELD.z0), new THREE.MeshLambertMaterial({ color: 0x6f6a7a }));
+  road.rotation.x = -Math.PI / 2; road.position.set(ROAD_X, 0.008, 0); road.receiveShadow = true; root.add(road);
+  for (let z = FIELD.z0 + 0.4; z < FIELD.z1; z += 1.2) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff })); d.rotation.x = -Math.PI / 2; d.position.set(ROAD_X, 0.012, z); root.add(d); }
+  fenceLine(0xffffff, 0xffffff);
+  HOUSE_AT.forEach(([x, z, side], k) => {
+    const o = inst('city', HOUSE_MODELS[k], 2.4, side > 0 ? -Math.PI / 2 : Math.PI / 2); add(o, x, 0, z);
+    const door = { x: x - side * 1.6, z };
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshLambertMaterial({ color: 0xd8d2c4 })); path.rotation.x = -Math.PI / 2; path.position.set(door.x, 0.009, z); root.add(path);
+    const mat = makeMat(door.x, z, 0.9, 0.9, '#ff8a3c', 'Deliver', 'down'); mat.m.visible = false;
+    houses.push({ o, x, z, side, mat, order: null, tag: null, give: 0 });
+  });
+  for (const [x, z] of [[7.0, 0.0], [14.2, -6.0], [14.2, 6.1], [7.1, -6.1]]) add(inst('city', 'tree-large', 1.8), x, 0, z, rnd(0, 6));
+  buildVans();
+}
+function buildVans() {
+  for (const v of vans) root.remove(v.o);
+  vans = [];
+  VAN_PARK.forEach(([x, z], k) => {
+    if (!sw().vans[k]) return;
+    const o = inst('cars', 'delivery', 1.5); add(o, x, 0, z, 0);
+    vans.push({ o, k, home: { x, z }, state: 'park', house: null, load: [], reveal: 0 });
+  });
+}
+function startOrder() {
+  const free = houses.filter(h => !h.order); if (!free.length) return;
+  const h = pick(free), wants = orderWants(4); if (!wants.length) return;
+  h.order = { wants, left: D.ORDER_TIME, van: null };
+  h.tag = attachTag(); h.mat.m.visible = true;
+  play('ding', { rate: 1.2 });
+}
+function finishOrder(h, byVan) {
+  const s = sw(), o = h.order;
+  const base = o.wants.reduce((t, w) => t + w.qty * D.prod(S.world, w.p).price, 0);
+  const v = Math.round(base * D.DELIVERY_MULT * D.PRICE_UP[s.price]);
+  o.wants.forEach(w => { s.soldBy[w.p] += w.qty; s.sold += w.qty; });
+  s.delivered++;
+  payOut(v, h.x, h.z, byVan ? 'Van delivery' : 'Delivered!');
+  const at = toScreen(new THREE.Vector3(h.x, 1.5, h.z)); confetti(at.x, at.y, 24);
+  h.tag.remove(); h.tag = null; h.order = null; h.mat.m.visible = false;
+}
+function updateTown(dt) {
+  const s = sw(), pp = player.o.position;
+  if (s.sold >= 3) { orderT -= dt; if (orderT <= 0) { orderT = D.orderEvery(s.sold) * rnd(0.8, 1.2); startOrder(); } }
+  for (const h of houses) {
+    if (!h.order) continue;
+    const o = h.order, d = doorOf(h);
+    o.left -= dt;
+    if (o.left <= 0 && !o.van) { h.tag.className = 'tag sad'; h.tag.innerHTML = '<span>Too late!</span>'; const t = h.tag; setTimeout(() => t.remove(), 1200); h.tag = null; h.order = null; h.mat.m.visible = false; continue; }
+    // you hand things over standing on the doorstep
+    h.give -= dt;
+    if (h.give <= 0 && dist2(pp, d.x, d.z) < 0.8 && giveWant(player, o.wants, h.x, h.z, true)) h.give = 0.12;
+    if (o.wants.every(w => w.got >= w.qty)) { finishOrder(h, false); continue; }
+    h.tag.className = 'tag' + (o.left < 15 ? ' sad' : '');
+    h.tag.innerHTML = (o.van ? '<b class="crown">VAN</b>' : '') + wantsHtml(o.wants, o.van ? undefined : o.left);
+    moveTag(h.tag, h.x, 2.6, h.z);
+  }
+  // vans take an order when the counter has everything it needs
+  for (const v of vans) {
+    if (v.reveal < 1) { v.reveal = Math.min(1, v.reveal + dt * 1.6); v.o.scale.setScalar(Math.max(0.01, easeBack(v.reveal))); }
+    if (v.state === 'park') {
+      const h = houses.find(h => h.order && !h.order.van && h.order.wants.every(w => s.stock[w.p] >= w.qty - w.got));
+      if (h) {
+        h.order.van = v; v.house = h; v.state = 'load'; v.load = [];
+        h.order.wants.forEach(w => { const n = w.qty - w.got; s.stock[w.p] -= n; syncCounter(w.p); for (let j = 0; j < n; j++) v.load.push(w.p); w.got = w.qty; });
+        play('hire', { gap: 200, rate: 1.3 });
+      }
+    } else if (v.state === 'load') {
+      v.state = 'go';
+    } else if (v.state === 'go' || v.state === 'back') {
+      const tz = v.state === 'go' ? v.house.z + (v.house.side > 0 ? 0 : 0) : v.home.z;
+      const dz = tz - v.o.position.z;
+      v.o.rotation.y = dz > 0 ? 0 : Math.PI;
+      if (Math.abs(dz) > 0.05) v.o.position.z += Math.sign(dz) * Math.min(Math.abs(dz), 4.5 * dt);
+      else if (v.state === 'go') { const h = v.house; if (h.order) finishOrder(h, true); v.house = null; v.state = 'back'; }
+      else { v.state = 'park'; v.o.rotation.y = 0; }
+    }
+  }
+}
+
+// ---------- Pit Stop: race cars lap the track and pull into the pit lane for parts ----------
+const TRACK = { x: 11.8, z: 0, rx: 2.3, rz: 5.0 };
+const PIT_AT = [[7.6, -4.4], [7.6, -2.0], [7.6, 4.6]];
+const CAR_MODELS = ['race', 'race-future', 'sedan', 'taxi', 'van'];
+let racers = [], pitT = 6, pits = [];
+function buildRace() {
+  racers = []; pits = []; pitT = 5;
+  fieldGround(0x86c96a);
+  const tm = new THREE.MeshLambertMaterial({ color: 0x5c5866 });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.0, 64), tm); ring.scale.set(TRACK.rx * 1.18, TRACK.rz * 1.1, 1);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(TRACK.x, 0.01, TRACK.z); ring.receiveShadow = true; root.add(ring);
+  const kerb = new THREE.Mesh(new THREE.RingGeometry(0.985, 1.0, 64), new THREE.MeshBasicMaterial({ color: 0xffffff })); kerb.scale.copy(ring.scale); kerb.rotation.x = -Math.PI / 2; kerb.position.set(TRACK.x, 0.013, TRACK.z); root.add(kerb);
+  add(inst('toycar', 'gate-finish', 2.6), TRACK.x + TRACK.rx, 0, TRACK.z, 0);
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(1.2, FIELD.z1 - FIELD.z0 - 1.2), tm); lane.rotation.x = -Math.PI / 2; lane.position.set(8.5, 0.009, 0); root.add(lane);
+  fenceLine(0xe2392f, 0xffffff);
+  for (const [x, z] of [[14.1, -6.0], [14.1, 6.0], [8.6, 6.1]]) add(inst('cars', 'cone', 0.5), x, 0, z);
+  for (let k = 0; k < 4; k++) racers.push({ o: add(inst('cars', CAR_MODELS[k % CAR_MODELS.length], 1.2), TRACK.x, 0, TRACK.z), a: k * Math.PI / 2, sp: rnd(0.55, 0.8), state: 'lap' });
+  buildPits();
+}
+function buildPits() {
+  for (const p of pits) { if (p.mat) root.remove(p.mat.m); if (p.tag) p.tag.remove(); }
+  pits = [];
+  PIT_AT.forEach(([x, z], k) => {
+    if (k >= sw().boxes) return;
+    const mat = makeMat(x - 0.9, z, 0.9, 0.9, '#e2392f', 'Pit', 'down');
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.5 })); line.rotation.x = -Math.PI / 2; line.position.set(x + 0.9, 0.012, z); root.add(line);
+    pits.push({ k, x: x + 0.9, z, mat, car: null, tag: null, give: 0 });
+  });
+}
+function trackPos(a) { return { x: TRACK.x + Math.cos(a) * TRACK.rx, z: TRACK.z + Math.sin(a) * TRACK.rz }; }
+function updateRace(dt) {
+  const s = sw(), pp = player.o.position;
+  if (s.sold >= 3) { pitT -= dt; if (pitT <= 0) { pitT = D.pitEvery(s.sold) * rnd(0.8, 1.2); const p = pits.find(p => !p.car), r = racers.find(r => r.state === 'lap'); if (p && r && builtLines().length) { r.state = 'in'; r.pit = p; p.car = r; r.wants = orderWants(3); r.left = D.PIT_WAIT; p.tag = attachTag(); } } }
+  for (const r of racers) {
+    const o = r.o;
+    if (r.state === 'lap') {
+      const prev = trackPos(r.a); r.a += r.sp * dt; const p = trackPos(r.a);
+      o.position.set(p.x, 0, p.z); o.rotation.y = Math.atan2(p.x - prev.x, p.z - prev.z);
+    } else if (r.state === 'in' || r.state === 'out') {
+      const tgt = r.state === 'in' ? { x: r.pit.x, z: r.pit.z } : trackPos(r.a);
+      const dx = tgt.x - o.position.x, dz = tgt.z - o.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.08) { if (r.state === 'in') { r.state = 'wait'; o.rotation.y = Math.PI; } else r.state = 'lap'; }
+      else { const st = Math.min(d, 5 * dt); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.y = Math.atan2(dx, dz); }
+    } else if (r.state === 'wait') {
+      const p = r.pit; r.left -= dt;
+      p.give -= dt;
+      if (p.give <= 0 && dist2(pp, p.x - 1.8, p.z) < 0.8 && giveWant(player, r.wants, p.x, p.z, true)) p.give = 0.12;
+      const done = r.wants.every(w => w.got >= w.qty);
+      if (done || r.left <= 0) {
+        if (done) {
+          const base = r.wants.reduce((t, w) => t + w.qty * D.prod(S.world, w.p).price, 0), v = Math.round(base * D.PIT_MULT * D.PRICE_UP[s.price]);
+          r.wants.forEach(w => { s.soldBy[w.p] += w.qty; s.sold += w.qty; }); s.pits++;
+          payOut(v, p.x, p.z, 'Pit stop!');
+        } else { const at = toScreen(o.position); floatText(at.x, at.y - 20, 'Too slow!'); }
+        p.tag.remove(); p.tag = null; p.car = null; r.pit = null; r.state = 'out'; r.a = Math.PI; play('launch', { gap: 300, vol: 0.4, rate: 1.4 });
+        continue;
+      }
+      p.tag.className = 'tag' + (r.left < 12 ? ' sad' : '');
+      p.tag.innerHTML = wantsHtml(r.wants, r.left);
+      moveTag(p.tag, p.x, 1.8, p.z);
+    }
+  }
+}
+// a pit crew member: carries what a waiting race car wants from the machines to its pit
+function updateCrew(wk, dt, cap) {
+  const s = sw();
+  const need = pits.filter(p => p.car && p.car.state === 'wait').map(p => ({ p, w: p.car.wants.find(w => w.got < w.qty && (wk.stack.includes(w.p) || s.tray[w.p] > 0)) })).find(x => x.w);
+  if (!need) { if (wk.state === 'crew') { wk.state = wk.stack.length ? 'toCounter' : 'idle'; wk.wait = 0.2; } return false; }
+  wk.state = 'crew';
+  const { p, w } = need;
+  if (!wk.stack.includes(w.p)) { const tr = TRAY(w.p); if (walkTo(wk, tr.x + 0.55, tr.z + 0.3, 2.6, dt)) serveActions(wk, dt, cap, false); return true; }
+  if (walkVia(wk, p.x - 1.8, p.z, 2.6, dt)) { wk.tick -= dt; if (wk.tick <= 0) { wk.tick = 0.15; giveWant(wk, p.car.wants, p.x, p.z, false); } }
+  return true;
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -2016,6 +2387,9 @@ function frame(now) {
   if (isForest()) updateCamp(dt);
   if (isFarm()) updateFarm(dt);
   if (isRobot()) updateRobot(dt);
+  if (isPirate()) updatePirate(dt);
+  if (isTown()) updateTown(dt);
+  if (isRace()) updateRace(dt);
   updatePileTag();
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
@@ -2125,6 +2499,9 @@ const INTRO = {
   snack: 'Make snacks, carry them to the counter and sell them. Watch out for sneaky thieves!',
   space: 'Aliens live in the craters past the blue force field. Walk into them and your shield zaps them for royal jelly. Sell the jelly, then hire laser troopers and build laser cannons.',
   farm: 'Pick apples in the orchard and grow vegetables to sell. Shoo the crows away before they eat your apples, and build scarecrows to keep them off.',
+  pirate: 'Dig up treasure on the beach wherever you see a red X. Watch the sea: pirates row in to raid your counter, so build shore cannons to sink their boats.',
+  town: 'Houses in the street order things. Carry the order to their doorstep before the timer runs out for double pay, then buy delivery vans to do it for you.',
+  race: 'Race cars lap the track and pull into your pit lane for new parts. Make the parts, carry them to the car before it gives up, and get paid double.',
   robot: 'Make batteries and robot parts. Every machine except the battery maker runs on power, so keep the generator topped up with batteries, or the factory stops.',
   camp: 'Chop trees in the forest for logs and sell them. When night falls, keep the campfire burning so campers keep coming.',
 };
@@ -2132,6 +2509,9 @@ const HELP_EXTRA = {
   snack: '<li><b>Drive-through</b> cars buy lots at once. Catch <b>thieves</b> by running into them.</li>',
   space: '<li><b>Walk into the aliens</b> past the blue force field. Your shield zaps them and they drop <b>royal jelly</b>. A bigger shield zaps faster.</li><li><b>Laser troopers</b> hunt aliens and bring the jelly back. <b>Laser cannons</b> zap aliens near them and beam the jelly to the jelly tank.</li><li>If an alien <b>raids</b> your counter, run over and zap it!</li>',
   farm: '<li><b>Stand next to an apple tree</b> in the orchard to pick its apples. They grow back.</li><li><b>Crows</b> land on trees and eat the apples. Run to the tree to shoo them. <b>Scarecrows</b> keep crows away from trees near them.</li><li><b>Fruit pickers</b> pick apples for you, and <b>picker sheds</b> send apples to the apple barrel.</li>',
+  pirate: '<li><b>Stand on a red X</b> on the beach to dig up treasure. Each X moves somewhere new once it is dug.</li><li><b>Pirates row in</b> from the sea and try to steal from your counter. Catch them, or build <b>shore cannons</b> to sink their boats first.</li><li><b>Deckhands</b> dig for you, and <b>digger shacks</b> send treasure to the treasure pile.</li>',
+  town: '<li>Houses in the street <b>order things</b>. Carry what they want to the orange <b>Deliver</b> mat at their door before the timer runs out. Deliveries pay double.</li><li><b>Delivery vans</b> take orders for you when the counter has everything the house wants.</li>',
+  race: '<li>Race cars <b>pull into the pit lane</b> and show what they need. Carry it to the red <b>Pit</b> mat next to the car before it gives up. Pit stops pay double.</li><li><b>Pit crew</b> carry parts to the cars for you, and you can open more <b>pit boxes</b> for more cars.</li>',
   robot: '<li>Every machine except the battery maker needs <b>power</b>. Carry batteries to the big <b>generator</b> in the yard to charge it. If it runs out, the machines stop.</li><li><b>Solar panels</b> charge the generator slowly by themselves, and <b>robot helpers</b> bring it batteries when it runs low.</li><li>Catch <b>rogue robots</b> before they get away with your parts.</li>',
   camp: '<li>Catch <b>thieves</b> by running into them before they get away with your logs and fish.</li><li><b>Stand next to a tree</b> in the forest to chop it for logs. A sharper axe chops faster.</li><li><b>At night</b> campers only come while the <b>campfire</b> burns, and they pay more. Walk to it with logs to add them. Keep it going all night for a bonus.</li><li><b>Lumberjacks</b> chop trees and keep the fire going. <b>Woodcutter huts</b> chop trees nearby and send the logs to the log pile.</li>',
 };
@@ -2139,7 +2519,7 @@ function showHelp() {
   const wd = W(), first = wd.lines[0].name.toLowerCase();
   showModal(`<h2>How to play</h2><ol>
     <li><b>Move</b>: drag anywhere on the screen (or use the arrow keys).</li>
-    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'camp' ? '<b>Chop trees</b> for logs, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'farm' ? '<b>Pick apples</b> from the trees, and <b>walk to a vegetable patch</b> to pick up what it grows' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
+    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'camp' ? '<b>Chop trees</b> for logs, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'farm' ? '<b>Pick apples</b> from the trees, and <b>walk to a vegetable patch</b> to pick up what it grows' : wd.id === 'pirate' ? '<b>Dig up treasure</b> on the beach, and <b>walk to a machine</b> to pick up what it makes' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
     <li><b>Walk to the orange Drop mat</b> to put them on the counter.</li>
     <li>Customers take what they want. <b>Stand on the green Serve mat</b> so they can pay.</li>
     <li><b>Walk onto the yellow Money mat</b> by the counter to pick up the coins. They pile up on your back.</li>
@@ -2206,6 +2586,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, crows: () => crows, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, crows: () => crows, boats: () => boats, houses: () => houses, vans: () => vans, racers: () => racers, pits: () => pits, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);
