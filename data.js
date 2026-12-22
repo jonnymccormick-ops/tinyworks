@@ -70,6 +70,44 @@ export const WORLDS = [
     ]),
     thief: ['chars', 'character-raider'], mechanic: ['chars', 'character-soldier'],
   },
+  {
+    id: 'farm', name: 'Fruit Farm', coin: 'coins',
+    sky: [0xcdeeff, 0xfff1c2], ground: 0x9ad36a, floor: 0xe9cf9b, counterColor: 0xe2574c,
+    register: ['camp', 'chest'], hero: ['chars', 'character-male-a'], worker: ['chars', 'character-worker'], cashier: ['chars', 'character-female-c'],
+    customers: ['character-female-a', 'character-male-b', 'character-female-d', 'character-male-e', 'character-female-b'], customerKit: 'chars',
+    lines: lines([
+      { name: 'Apples', item: ['food', 'apple'], src: ['camp', 'barrel-open'], icon: 'apple', pick: true, wild: true, price: 3 },
+      { name: 'Carrots', item: ['food', 'carrot'], src: ['proc', 'bed:carrot'], icon: 'carrot' },
+      { name: 'Corn', item: ['food', 'corn'], src: ['proc', 'bed:corn'], icon: 'corn' },
+      { name: 'Pumpkins', item: ['food', 'pumpkin'], src: ['proc', 'bed:pumpkin'], icon: 'pumpkin' },
+      { name: 'Watermelons', item: ['food', 'watermelon'], src: ['proc', 'bed:watermelon'], icon: 'watermelon' },
+      { name: 'Honey', item: ['food', 'honey'], src: ['camp', 'structure'], icon: 'honey' },
+    ]),
+    recipes: recipes([
+      { name: 'Apple pies', item: ['food', 'pie'], src: ['food', 'pot-stew'], icon: 'pie' },
+      { name: 'Salads', item: ['food', 'salad'], src: ['food', 'pot-stew'], icon: 'salad' },
+    ]),
+    thief: ['chars', 'character-raider'], mechanic: ['chars', 'character-male-c'],
+  },
+  {
+    id: 'robot', name: 'Robot Factory', coin: 'bolts',
+    sky: [0xdde6f3, 0xaebbd8], ground: 0x8b94a8, floor: 0xcdd2dd, counterColor: 0xffb020,
+    register: ['factory', 'screen-small'], hero: ['chars', 'character-female-c'], worker: ['chars', 'character-robot'], cashier: ['chars', 'character-robot'],
+    customers: ['character-female-a', 'character-male-b', 'character-soldier', 'character-male-e', 'character-female-d'], customerKit: 'chars',
+    lines: lines([
+      { name: 'Batteries', item: ['proc', 'battery'], src: ['factory', 'machine'], icon: 'battery' },
+      { name: 'Cogs', item: ['factory', 'cog-a'], src: ['factory', 'machine-window'], icon: 'cog-a' },
+      { name: 'Boxes', item: ['factory', 'box-small'], src: ['factory', 'hopper-high-round'], icon: 'box-small' },
+      { name: 'Pipes', item: ['factory', 'pipe-large'], src: ['factory', 'machine-fortified'], icon: 'pipe-large' },
+      { name: 'Screens', item: ['factory', 'screen-small'], src: ['factory', 'scanner-high'], icon: 'screen-small' },
+      { name: 'Robot arms', item: ['factory', 'robot-arm-a'], src: ['factory', 'crane'], icon: 'robot-arm-a' },
+    ]),
+    recipes: recipes([
+      { name: 'Gear boxes', item: ['factory', 'box-wide'], src: ['factory', 'machine-bed'], icon: 'box-wide' },
+      { name: 'Mini robots', item: ['chars', 'character-robot'], src: ['factory', 'machine-bed'], icon: 'character-robot' },
+    ]),
+    thief: ['chars', 'character-robot'], mechanic: ['chars', 'character-worker'],
+  },
 ];
 
 // product p: 0-5 are machine lines, 6-7 are kitchen recipes
@@ -105,6 +143,18 @@ export const HUT_RATE = [0, 2.6, 1.3];                   // seconds per log: non
 export const JACK_CHOP = 1.1;                            // a lumberjack's seconds per log
 export const FIRE_MAX = 10, FIRE_BURN = { day: 22, night: 7 }; // seconds per log burnt
 export const DAY_LEN = 150, NIGHT_LEN = 45, NIGHT_MULT = 1.5;
+
+// ---- Fruit Farm: picking apples, crows and scarecrows (the axe level is picking speed, huts are picker sheds) ----
+export const PICK = [0.8, 0.6, 0.45, 0.35, 0.28];
+export const TREE_FRUIT = 4;
+export const SCARECROWS = 3, SCARE_RANGE = 3.4;
+export const scareCost = k => [250, 1500, 5500][k];
+export const MAX_CROWS = 4, crowEvery = sold => Math.max(7, 16 - sold / 40);
+
+// ---- Robot Factory: the generator, batteries and solar panels ----
+export const GEN_CAP = [10, 20, 40], genCost = lvl => [800, 5000][lvl];
+export const BATTERY_POWER = 2, POWER_USE = 0.25;
+export const SOLARS = 3, solarCost = k => [400, 2500, 8000][k], SOLAR_EVERY = 7; // seconds per power from each panel
 export const PARTY_MULT = 4, GOLD_MULT = 10;
 
 // ---- numbers ----
@@ -158,7 +208,47 @@ export function goal(w, n) {
     { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
     { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
   ];
-  const list = camp || (WORLDS[w].id === 'space' ? [
+  const tail = [
+    { text: 'Build 4 machines', kind: 'mach', target: 4, reward: 1000 },
+    { text: 'Serve 5 VIPs', kind: 'vip', target: 5, reward: 2500 },
+    { text: 'Build all 6 machines', kind: 'mach', target: 6, reward: 4000 },
+    { text: 'Sell 1,000 things', kind: 'sold', target: 1000, reward: 8000 },
+    { text: 'Open the west wing', kind: 'west', target: 1, reward: 1000 },
+    { text: 'Fix a jammed machine', kind: 'fixed', target: 1, reward: 600 },
+    { text: 'Find a golden item', kind: 'golds', target: 1, reward: 1000 },
+    { text: 'Finish a party order', kind: 'parties', target: 1, reward: 3000 },
+    { text: 'Open the back kitchen', kind: 'kitchen', target: 1, reward: 3000 },
+    { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
+    { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
+  ];
+  const farm = WORLDS[w].id === 'farm' && [
+    { text: 'Pick 5 apples', kind: 'chopped', target: 5, reward: 20 },
+    { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 30 },
+    { text: `Plant the ${L[1]} patch`, kind: 'mach', target: 2, reward: 40 },
+    { text: 'Shoo 3 crows', kind: 'shooed', target: 3, reward: 50 },
+    { text: 'Pick faster', kind: 'axe', target: 1, reward: 60 },
+    { text: 'Hire a fruit picker', kind: 'workers', target: 1, reward: 80 },
+    { text: 'Build a scarecrow', kind: 'scare', target: 1, reward: 150 },
+    { text: 'Build a picker shed', kind: 'huts', target: 1, reward: 150 },
+    { text: 'Hire a cashier', kind: 'cashier', target: 1, reward: 150 },
+    { text: 'Pick 100 apples', kind: 'chopped', target: 100, reward: 500 },
+    { text: 'Build 3 scarecrows', kind: 'scare', target: 3, reward: 1500 },
+    ...tail,
+  ];
+  const robot = WORLDS[w].id === 'robot' && [
+    { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 20 },
+    { text: 'Put 3 batteries in the generator', kind: 'charged', target: 3, reward: 30 },
+    { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 40 },
+    { text: 'Hire a robot helper', kind: 'workers', target: 1, reward: 80 },
+    { text: 'Build a solar panel', kind: 'solar', target: 1, reward: 150 },
+    { text: 'Hire a cashier', kind: 'cashier', target: 1, reward: 150 },
+    { text: 'Build a bigger generator', kind: 'gen', target: 1, reward: 300 },
+    { text: 'Catch a rogue robot', kind: 'caught', target: 1, reward: 400 },
+    { text: 'Put 100 batteries in the generator', kind: 'charged', target: 100, reward: 1000 },
+    { text: 'Build 3 solar panels', kind: 'solar', target: 3, reward: 1500 },
+    ...tail,
+  ];
+  const list = camp || farm || robot || (WORLDS[w].id === 'space' ? [
     { text: 'Zap 5 aliens with your shield', kind: 'zapped', target: 5, reward: 20 },
     { text: `Sell 10 ${L[0]}`, kind: 'soldP', p: 0, target: 10, reward: 30 },
     { text: `Build the ${L[1]} machine`, kind: 'mach', target: 2, reward: 40 },
@@ -238,6 +328,11 @@ export function goalProgress(sw, g) {
     case 'axe': return sw.axe;
     case 'huts': return sw.huts.filter(Boolean).length;
     case 'nights': return sw.nights;
+    case 'shooed': return sw.shooed;
+    case 'scare': return sw.scare.filter(Boolean).length;
+    case 'charged': return sw.charged;
+    case 'solar': return sw.solar.filter(Boolean).length;
+    case 'gen': return sw.gen;
   }
   return 0;
 }
@@ -253,7 +348,7 @@ export function awayRate(sw, w) {
 }
 
 export function newWorld(w) {
-  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0, axe: 0, huts: [0, 0, 0], chopped: 0, fed: 0, nights: 0, fuel: 5};
+  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0, axe: 0, huts: [0, 0, 0], chopped: 0, fed: 0, nights: 0, fuel: 5, shooed: 0, scare: [0, 0, 0], power: 6, gen: 0, solar: [0, 0, 0], charged: 0};
 }
 export function newSave() {
   return { v: 2, world: 0, worlds: WORLDS.map((_, w) => newWorld(w)), muted: false, last: Date.now(), seenHelp: false };
@@ -281,6 +376,9 @@ export function loadSave(raw) {
       sw.shield = int(ow.shield, 0, SHIELD.length - 1); sw.zapped = int(ow.zapped, 0, 1e12); sw.raids = int(ow.raids, 0, 1e9);
       sw.axe = int(ow.axe, 0, AXE.length - 1); sw.chopped = int(ow.chopped, 0, 1e12); sw.fed = int(ow.fed, 0, 1e12); sw.nights = int(ow.nights, 0, 1e9);
       sw.fuel = ow.fuel === undefined ? 5 : Math.min(FIRE_MAX, num(ow.fuel));
+      sw.shooed = int(ow.shooed, 0, 1e12); sw.charged = int(ow.charged, 0, 1e12); sw.gen = int(ow.gen, 0, GEN_CAP.length - 1);
+      sw.power = ow.power === undefined ? 6 : Math.min(GEN_CAP[sw.gen], num(ow.power));
+      for (let k = 0; k < 3; k++) { sw.scare[k] = int(ow.scare && ow.scare[k], 0, 1); sw.solar[k] = int(ow.solar && ow.solar[k], 0, 1); }
       for (let k = 0; k < HUTS; k++) sw.huts[k] = int(ow.huts && ow.huts[k], 0, 2);
       for (let k = 0; k < CANNONS; k++) sw.cannons[k] = int(ow.cannons && ow.cannons[k], 0, 2);
       if (Array.isArray(ow.recIn)) for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) sw.recIn[k][j] = int(ow.recIn[k] && ow.recIn[k][j], 0, 20);

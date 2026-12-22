@@ -19,7 +19,7 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - **Goals** at the top left: tap when green to collect a reward.
 - **Bigger rooms**: a west wing, a back kitchen with recipe stations, and a south hall with a **second counter** and its own queue and cashier.
 - **Events**: party orders, machines that jam (stand next to fix, or hire a mechanic) and golden items to grab.
-- Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**.
+- Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**, then **Fruit Farm**, then **Robot Factory**.
 
 ## The three worlds
 - **Snack Factory**: the drive-through road and sneaky thieves (up to 3 at once) who grab from the counter. Thieves raid the Survival Camp too.
@@ -27,6 +27,9 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - **Survival Camp**: a forest past the fence. Stand next to a tree to chop logs (trees fall and grow back). Sharper axe, **lumberjacks**, three **woodcutter huts**, and a **campfire**: at night campers only come while it burns, pay 1.5 times as much, and a whole night with the fire lit pays a bonus.
 - A world with a cashier and at least one worker keeps earning while you are away (up to 4 hours).
 - Progress is saved on the device (localStorage, key `tinyworks-save-v2`).
+
+- **Fruit Farm**: an orchard past the fence. Stand next to an apple tree to pick apples (they grow back). Vegetable patches grow carrots, corn, pumpkins and watermelons. **Crows** land on trees and eat apples: run over to shoo them, or build up to three **scarecrows**. **Fruit pickers** and **picker sheds** help.
+- **Robot Factory**: every machine except the battery maker needs **power**. Carry batteries to the **generator** in the yard, or the factory stops. **Solar panels** charge it slowly, a **bigger generator** holds more, **robot helpers** top it up, and **rogue robots** try to steal parts.
 
 ## Files
 - `index.html`, `game.js` (three.js scene, loop, UI), `data.js` (worlds, numbers, save).

@@ -188,9 +188,11 @@ function worldModels(w) {
   const extra = {
     snack: [['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'box-small'], ['factory', 'box-large'], ['factory', 'cone'], ['shop', 'display-bread'], ['shop', 'display-fruit'], ['shop', 'shelf-boxes'], ['shop', 'freezers-standing'], ['shop', 'wall'], ['shop', 'wall-window'], ['shop', 'gacha-machine']],
     space: [['space', 'turret_single'], ['space', 'turret_double'], ['space', 'weapon_gun'], ['space', 'rock_largeA'], ['space', 'rocket_baseA'], ['space', 'rocket_fuelA'], ['space', 'rocket_sidesA'], ['space', 'rocket_topA'], ['space', 'platform_large'], ['space', 'crater'], ['space', 'craterLarge'], ['space', 'rock_largeB'], ['space', 'structure_detailed']],
+    farm: [['camp', 'tree'], ['camp', 'fence'], ['camp', 'fence-doorway'], ['camp', 'grass-large'], ['camp', 'structure'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tool-hoe'], ['food', 'apple'], ['camp', 'tree-autumn'], ['camp', 'box-large']],
+    robot: [['factory', 'machine-fortified'], ['factory', 'pipe-large-long'], ['factory', 'structure-yellow-tall'], ['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'warning-orange'], ['factory', 'box-large'], ['factory', 'cone'], ['factory', 'conveyor-stripe']],
     camp: [['camp', 'tool-axe'], ['camp', 'fence-doorway'], ['camp', 'tent-canvas'], ['camp', 'tree'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tree-autumn'], ['camp', 'grass-large'], ['camp', 'fence'], ['camp', 'campfire-pit'], ['camp', 'rock-flat-grass'], ['camp', 'box-large']],
   }[wd.id];
-  return list.concat(extra).filter(([k]) => k !== 'proc');
+  return list.concat(extra).filter(([k]) => k !== 'proc').concat(wd.lines.filter(l => l.src[0] === 'proc').map(l => ['food', l.src[1].split(':')[1]]));
 }
 async function loadWorld(w, onProg) {
   const list = worldModels(w); let n = 0;
@@ -252,7 +254,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
-  pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
+  crows = []; scarecrows = []; genObj = null; solars = []; powerTag = null; pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
   for (const k in itemPool) delete itemPool[k];
   $('tags').innerHTML = '';
@@ -272,7 +274,9 @@ function buildWorld() {
   roomWalls = {}; roomFloors = {}; buildRooms();
   buildDecor(id);
   if (id === 'space') buildSpace();
-  if (id === 'camp') buildCamp();
+  if (id === 'camp' || id === 'farm') buildCamp();
+  if (id === 'farm') buildFarm();
+  if (id === 'robot') buildRobot();
   // counters
   counterStacks = [[], []]; pileGroups = [];
   buildCounter(0); if (s.counter2) buildCounter(1);
@@ -280,7 +284,7 @@ function buildWorld() {
   [...wd.lines, ...wd.recipes].forEach((l, i) => {
     const [x, z] = SLOTS[i];
     const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
-    const src = inst(l.src[0], l.src[1], id === 'snack' ? 1.35 : 1.25, id === 'snack' ? Math.PI / 2 : 0); g.add(src);
+    const src = srcModel(l, id === 'snack' ? 1.35 : 1.25, id === 'snack' ? Math.PI / 2 : 0); g.add(src);
     const sign = itemModel(l, 0.6); sign.position.y = (src.userData.h || 1.2) + 0.45; g.add(sign);
     const tr = TRAY(i);
     const tray = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.9), new THREE.MeshLambertMaterial({ color: 0xffffff }));
@@ -337,6 +341,21 @@ function buildDecor(id) {
     for (let i = 0; i < 300; i++) { const a = rnd(0, Math.PI * 2), r = rnd(14, 40); p.push(Math.cos(a) * r, rnd(-0.2, 0.05), Math.sin(a) * r - 6); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     root.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12 })));
+  } else if (id === 'farm') {
+    add(inst('camp', 'signpost', 0.9), 2.3, 0, -3.1);
+    add(inst('camp', 'barrel', 0.55), -7.7, 0, -3.6);
+    add(inst('camp', 'box-large', 0.6), -7.8, 0, -4.4);
+    [[-7.8, -5.4], [-8.4, 0.6], [-7.6, 5.0], [0.5, -10.6], [-3.5, -10.8], [3.5, 10.9], [-3.0, 10.7]].forEach(([x, z], k) => add(inst('camp', k % 2 ? 'tree-autumn' : 'tree', rnd(1.4, 2.0)), x, 0, z, rnd(0, 6)));
+    for (let x = -6.5; x <= 4.5; x += 1) add(inst('camp', 'fence', 1), x, 0, 10.3);
+    for (let k = 0; k < 12; k++) add(inst('camp', 'grass-large', 0.5), rnd(-7.5, 5.5), 0, k % 2 ? rnd(-11, -10.2) : rnd(10.5, 11.2), rnd(0, 6));
+  } else if (id === 'robot') {
+    for (const [x, z] of [[-4.6, -5.4], [-4.6, 5.6], [6.2, -5.4], [6.2, 5.6]]) add(inst('factory', 'structure-yellow-tall', 1.6), x, 0, z);
+    add(inst('factory', 'robot-arm-a', 2.0), -7.9, 0, -6.2);
+    add(inst('factory', 'robot-arm-b', 2.0), -7.2, 0, 5.0);
+    add(inst('factory', 'box-large', 0.8), -1.9, 0, -4.95, 0.3);
+    add(inst('factory', 'warning-orange', 0.6), 2.3, 0, -4.9);
+    for (const x of [-2, -1, 0, 1, 2]) add(inst('factory', 'conveyor-stripe', 1), x, 0, -10.4);
+    add(inst('factory', 'cone', 0.45), 3.4, 0, 10.6); add(inst('factory', 'cone', 0.45), -3.4, 0, 10.6);
   } else {
     add(inst('camp', 'structure-canvas', 1.6), COUNTER.x, 0, COUNTER.z - 0.15);
     add(inst('camp', 'signpost', 0.9), 2.3, 0, -3.1);
@@ -382,7 +401,7 @@ function addCashier(pop, ci = 0) {
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
 }
 // the jelly tank and the log pile only show up once a cannon or a hut is there to fill them
-const fedByBuilding = () => isCamp() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : true;
+const fedByBuilding = () => isCamp() || isFarm() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : true;
 const slotOn = i => sw().mach[i] > 0 && !(D.prod(S.world, i).wild && !fedByBuilding());
 function refreshMachines(first) {
   const s = sw();
@@ -449,6 +468,7 @@ function updateFlyers(dt) {
 const colliders = () => {
   const out = [];
   sw().mach.forEach((lvl, i) => { if (slotOn(i)) out.push({ c: true, x: SLOTS[i][0], z: SLOTS[i][1], r: 0.75 }); });
+  if (isRobot()) out.push({ c: true, x: GEN.x, z: GEN.z, r: 1.15 });
   if (sw().counter2) { const c = CT[1]; out.push({ c: false, x0: c.x - c.w / 2 - 0.25, x1: c.x + c.w / 2 + 0.25, z0: c.z - c.d / 2 - 0.25, z1: c.z + c.d / 2 + 0.25 }); }
   out.push({ c: false, x0: COUNTER.x - COUNTER.w / 2 - 0.25, x1: COUNTER.x + COUNTER.w / 2 + 0.25, z0: COUNTER.z - COUNTER.d / 2 - 0.25, z1: COUNTER.z + COUNTER.d / 2 + 0.25 });
   return out;
@@ -578,7 +598,8 @@ function updateWorkers(dt) {
   workers.forEach((wk, idx) => { wk.hunter = hasField() && idx % 2 === 0; });
   for (const wk of workers) {
     if (wk.a) wk.a.mixer.update(dt);
-    if (wk.hunter) { (isCamp() ? updateJack : updateTrooper)(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
+    if (wk.hunter && isRobot()) { if (updateBot(wk, dt, cap)) { placeStack(wk); continue; } }
+    else if (wk.hunter) { (isForest() ? updateJack : updateTrooper)(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
     if (wk.state === 'idle') {
       moveAnim(wk, false, dt);
       wk.wait -= dt; if (wk.wait > 0) continue;
@@ -762,7 +783,7 @@ function updateCustomers(dt) {
     placeTag(c, 1.6);
   }
   const rb = $('rush');
-  if (rush.on > 0) { rb.textContent = `Rush hour! Customers pay more · ${Math.ceil(rush.on)}s`; rb.classList.add('on'); } else if (!(isCamp() && night.on)) rb.classList.remove('on');
+  if (rush.on > 0) { rb.textContent = `Rush hour! Customers pay more · ${Math.ceil(rush.on)}s`; rb.classList.add('on'); } else if (!(isCamp() && night.on) && !powerOut()) rb.classList.remove('on');
 }
 let carT = 3;
 function payToPile(v, big, ci = 0) {
@@ -898,11 +919,11 @@ function padDefs() {
     out.push({ id: `m${i}`, x, z: z + 0.2, cost: wd.lines[i].build, label: wd.lines[i].name, icon: wd.lines[i].icon, big: true, done: () => { s.mach[i] = 1; refreshMachines(); play('unlock'); } });
   }
   if (s.sold >= 3) s.mach.forEach((lvl, i) => {
-    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].chop ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
+    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].chop || wd.lines[i].pick ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
   });
   if (s.sold >= 5 && s.bag < D.BAG.length - 1) out.push({ id: `bag-${s.bag}`, x: GPAD.bag[0], z: GPAD.bag[1], cost: D.bagCost(s.bag), label: `Carry ${D.BAG[s.bag + 1]}`, glyph: 'bag', done: () => { s.bag++; play('boost'); } });
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
-  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 ? 'Helper' : wd.id === 'space' ? 'Laser trooper' : 'Lumberjack') : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
+  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 ? 'Helper' : { space: 'Laser trooper', camp: 'Lumberjack', farm: 'Fruit picker', robot: 'Robot helper' }[wd.id]) : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
   if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && slotOn(i) && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
   if (wd.id === 'space') {
@@ -912,15 +933,24 @@ function padDefs() {
       if (s.cannons[k] === 1 && s.sold >= 40) out.push({ id: `can${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.cannonCost(k, 1), label: 'Double laser', glyph: 'laser', done: () => { s.cannons[k] = 2; buildCannons(); play('boost'); } });
     });
   }
-  if (wd.id === 'camp') {
-    if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: 'Sharper axe', glyph: 'axe', done: () => { s.axe++; play('boost'); } });
+  if (wd.id === 'farm') SCARE_AT.forEach(([x, z], k) => {
+    if (!s.scare[k] && (k ? s.scare[k - 1] : s.shooed >= 1)) out.push({ id: `scare${k}`, x, z, cost: D.scareCost(k), label: 'Scarecrow', glyph: 'person', big: true, done: () => { s.scare[k] = 1; buildScarecrows(); play('unlock'); } });
+  });
+  if (wd.id === 'robot') {
+    if (s.charged >= 3 && s.gen < D.GEN_CAP.length - 1) out.push({ id: `gen-${s.gen}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.genCost(s.gen), label: 'Bigger generator', glyph: 'up', done: () => { s.gen++; play('boost'); } });
+    SOLAR_AT.forEach(([x, z], k) => {
+      if (!s.solar[k] && (k ? s.solar[k - 1] : s.sold >= 10)) out.push({ id: `sol${k}`, x: x - 1.4, z, cost: D.solarCost(k), label: 'Solar panel', glyph: 'star', big: true, done: () => { s.solar[k] = 1; buildSolars(); play('unlock'); } });
+    });
+  }
+  if (wd.id === 'camp' || wd.id === 'farm') {
+    if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: wd.id === 'farm' ? 'Faster picking' : 'Sharper axe', glyph: wd.id === 'farm' ? 'up' : 'axe', done: () => { s.axe++; play('boost'); } });
     HUT_AT.forEach(([x, z], k) => {
-      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: 'Woodcutter hut', icon: 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); refreshMachines(); refreshPads(); play('unlock'); } });
-      if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
+      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: wd.id === 'farm' ? 'Picker shed' : 'Woodcutter hut', icon: wd.id === 'farm' ? 'apple' : 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); refreshMachines(); refreshPads(); play('unlock'); } });
+      if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: wd.id === 'farm' ? 'Bigger shed' : 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
     });
   }
   if (wd.id === 'snack' && built >= 3 && !s.drive) out.push({ id: 'drive', x: GPAD.drive[0], z: GPAD.drive[1], cost: D.DRIVE_COST, label: 'Drive-through', glyph: 'car', big: true, done: () => { s.drive = true; buildDrive(); play('unlock'); } });
-  if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
+  if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools', farm: 'Juicier fruit', robot: 'Shinier parts' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
   if (built >= 3 && s.shop < D.SHOP.length - 1) out.push({ id: `shop-${s.shop}`, x: GPAD.shop[0], z: GPAD.shop[1], cost: D.shopCost(s.shop), label: 'Bigger shop', glyph: 'shop', done: () => { s.shop++; play('boost'); } });
   if (s.mach[5] && D.WORLDS[w + 1] && !S.worlds[w + 1].open) out.push({ id: 'world', x: GPAD.world[0], z: GPAD.world[1], cost: D.NEXT_WORLD_COST, label: D.WORLDS[w + 1].name, glyph: 'star', big: true, done: () => { S.worlds[w + 1].open = true; save(); setTimeout(() => goWorld(w + 1, true), 400); } });
   return out;
@@ -975,16 +1005,17 @@ function updateMachines(dt) {
     if (!lvl) return;
     m.sign.rotation.y += dt * 1.2; m.sign.position.y = (m.src.userData.h || 1.2) + 0.45 + Math.sin(gameT * 2 + i) * 0.06;
     let sy = 1, sxz = 1;
-    const rec = i >= 6, ready = rec ? s.recIn[i - 6][0] > 0 && s.recIn[i - 6][1] > 0 : !broken[i] && !D.prod(w, i).wild;
+    const rec = i >= 6, ready = rec ? s.recIn[i - 6][0] > 0 && s.recIn[i - 6][1] > 0 : !broken[i] && !D.prod(w, i).wild && !(i > 0 && powerOut());
     if (ready && s.tray[i] < D.trayCap(lvl)) {
       m.t += dt;
       if (m.t >= (rec ? D.prod(w, i).make : D.makeTime(w, i, lvl))) {
         m.t = 0; m.bounce = 1;
+        if (isRobot() && i > 0) s.power = Math.max(0, s.power - D.POWER_USE);
         if (rec) { s.recIn[i - 6][0]--; s.recIn[i - 6][1]--; }
         else if (Math.random() < 0.03) { spawnGold(i); return; }
         const tr = TRAY(i), from = new THREE.Vector3(SLOTS[i][0], 1.0, SLOTS[i][1]);
         fly(i, from, () => new THREE.Vector3(tr.x, 0.2, tr.z), 0.3, 'tray', () => { s.tray[i] = Math.min(D.trayCap(lvl) + 2, s.tray[i] + 1); syncTray(i); });
-        const hit = W().id === 'camp' ? (i === 1 || i === 4 ? 'mine' : 'chop') : W().id === 'space' ? 'zap' : 'pop';
+        const hit = W().id === 'robot' ? 'clink' : W().id === 'camp' ? (i === 1 || i === 4 ? 'mine' : 'chop') : W().id === 'space' ? 'zap' : 'pop';
         if (dist2(player.o.position, SLOTS[i][0], SLOTS[i][1]) < 16) play(hit, { gap: 120, rate: rnd(0.9, 1.15), vol: 0.6 });
       }
     }
@@ -1000,6 +1031,9 @@ function pickGoal() {
   const s = sw(), car = player;
   const front = customers.find(c => c.state !== 'leave' && !c.ci);
   const near = (x, z) => dist2(car.o.position, x, z) < 1.2;
+  if (powerOut()) return { x: car.stack.includes(0) ? GEN.x : TRAY(0).x, z: car.stack.includes(0) ? GEN.z : TRAY(0).z, msg: car.stack.includes(0) ? 'Put the batteries in the generator' : 'Power cut! Grab batteries for the generator', always: true };
+  const crow = isFarm() && s.shooed < 3 && crows.find(c => c.state === 'eat');
+  if (crow) return { x: crow.tree.x, z: crow.tree.z, msg: 'A crow is eating your apples! Run to the tree to shoo it', always: true };
   const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
   if (isCamp() && s.sold >= 3 && s.fuel <= 2 && (night.on || car.stack.includes(0))) return { x: FIRE.x, z: FIRE.z, msg: car.stack.includes(0) ? 'Put logs on the campfire' : 'The campfire is going out! Chop some logs for it', always: night.on };
   if (raider) return { x: raider.o.position.x, z: raider.o.position.z, msg: 'An alien is eating your stock! Walk into it to zap it', always: true };
@@ -1013,15 +1047,15 @@ function pickGoal() {
   if (fw && !car.stack.includes(fw.p) && s.tray[fw.p] > 0 && !s.belt[fw.p]) { const tr = TRAY(fw.p); if (!near(tr.x, tr.z)) return { x: tr.x, z: tr.z, msg: `The customer wants ${D.prod(S.world, fw.p).name.toLowerCase()}` }; }
   if (car.stack.length && (car.full || !s.tray.some((n, i) => s.mach[i] && n > 0) || car.stack.length >= 3)) return near(DROP.x, DROP.z) ? null : { x: DROP.x, z: DROP.z, msg: 'Put it on the counter at the orange Drop mat' };
   const wl = D.prod(S.world, 0);
-  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
+  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : isFarm() ? 'apple barrel' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
   const pd = Object.values(pads).map(p => p.def).filter(d => s.coins + (s.paid[d.id] || 0) >= d.cost).sort((a, b) => a.cost - b.cost)[0];
   if (pd && !car.stack.length) return { x: pd.x, z: pd.z, msg: `Stand on the square to buy ${pd.label}` };
   if (!car.full) {
     let best = -1, bc = 0; s.tray.forEach((n, i) => { if (s.mach[i] && n > bc) { bc = n; best = i; } });
     if (best >= 0) { const tr = TRAY(best); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: s.sold < 3 ? `Walk to the ${D.prod(S.world, best).name.toLowerCase()} to pick them up` : '' }; }
-    if (isCamp()) {
+    if (isForest()) {
       const t = standingTree(car.o.position.x, car.o.position.z, 40);
-      if (t) return dist2(car.o.position, t.x, t.z) < 1.8 ? null : { x: t.x, z: t.z, msg: s.chopped < 5 ? 'Stand next to a tree to chop it' : '' };
+      if (t) return dist2(car.o.position, t.x, t.z) < 1.8 ? null : { x: t.x, z: t.z, msg: s.chopped < 5 ? (isFarm() ? 'Stand next to an apple tree to pick its apples' : 'Stand next to a tree to chop it') : '' };
     }
     if (isSpace()) {
       let gj = null, gd = 1e9; for (const g of gjelly) { const d = dist2(car.o.position, g.o.position.x, g.o.position.z); if (d < gd) { gd = d; gj = g; } }
@@ -1220,7 +1254,7 @@ function updateEvents(dt) {
   }
   // thieves
   const stockTotal = s.stock.reduce((a, b) => a + b, 0);
-  if (W().id !== 'space' && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
+  if (W().id !== 'space' && W().id !== 'farm' && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
     thiefT -= dt;
     if (thiefT <= 0) {
       const n = s.sold >= 80 && Math.random() < 0.35 ? 2 + (s.sold >= 200 && Math.random() < 0.4 ? 1 : 0) : 1;
@@ -1256,7 +1290,7 @@ function spawnGold(i) {
 }
 const MAX_THIEVES = 3;
 const THIEF_SPOTS = [[2.6, -0.8], [3.4, -0.8], [5.7, -1.7]];
-const thiefHome = () => W().id === 'camp' ? { x: QX + 1.3, z: 12 } : { x: 7.2, z: 7.5 };
+const thiefHome = () => W().id !== 'snack' ? { x: QX + 1.3, z: 12 } : { x: 7.2, z: 7.5 };
 function spawnThief(k = 0) {
   const wd = W(), o = inst(wd.thief[0], wd.thief[1], 0.75), home = thiefHome();
   add(o, home.x + k * 0.6, 0, home.z - 1 + k * 0.4, Math.PI);
@@ -1318,7 +1352,7 @@ function procModel(name, size) {
   inner.scale.setScalar(size); g.userData = { h: 0.86 * size, anims: [] };
   return g;
 }
-function itemModel(l, size) { return l.item[0] === 'proc' ? procModel(l.item[1], size) : inst(l.item[0], l.item[1], size); }
+function itemModel(l, size) { return l.item[0] === 'proc' ? (l.item[1] === 'battery' ? procBattery(size) : procModel(l.item[1], size)) : inst(l.item[0], l.item[1], size); }
 function inField(x, z) { return x >= FIELD.x0 && x <= FIELD.x1 && z >= FIELD.z0 && z <= FIELD.z1; }
 function beam(a, b, color) {
   const m = new THREE.Mesh(beamGeo, color ? new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }) : beamMat);
@@ -1555,7 +1589,8 @@ const HUT_AT = [[8.3, 2.3], [12.0, -1.1], [10.8, 3.5]];
 const FIRE = { x: 7.9, z: -2.5 };
 let trees = [], huts = [], fireObj = null, night = { t: 0, on: false, lit: true, fade: 0 }, fireTag = null;
 function buildCamp() {
-  trees = []; huts = []; night = { t: rnd(40, 70), on: false, lit: true, fade: 0 }; fireTag = null;
+  trees = []; huts = []; night = { t: rnd(40, 70), on: false, lit: true, fade: 0 }; fireTag = null; fireObj = null;
+  const farm = isFarm();
   const wd = W();
   const fg = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.x1 - FIELD.x0, FIELD.z1 - FIELD.z0), new THREE.MeshLambertMaterial({ color: new THREE.Color(wd.ground).multiplyScalar(0.86) }));
   fg.rotation.x = -Math.PI / 2; fg.position.set((FIELD.x0 + FIELD.x1) / 2, 0.003, (FIELD.z0 + FIELD.z1) / 2); fg.receiveShadow = true; root.add(fg);
@@ -1565,10 +1600,13 @@ function buildCamp() {
   for (let k = 0; k < 10; k++) add(inst('camp', 'grass-large', 0.45), rnd(FIELD.x0 + 0.6, FIELD.x1), 0, rnd(FIELD.z0, FIELD.z1), rnd(0, 6));
   TREES_AT.forEach(([x, z], k) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
-    const o = inst('camp', k % 3 === 1 ? 'tree-autumn' : 'tree', rnd(1.7, 2.1)); o.rotation.y = rnd(0, 6); g.add(o);
+    const o = inst('camp', !farm && k % 3 === 1 ? 'tree-autumn' : 'tree', farm ? 2.0 : rnd(1.7, 2.1)); o.rotation.y = rnd(0, 6); g.add(o);
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 10), new THREE.MeshLambertMaterial({ color: 0x9a6a3e })); stump.position.y = 0.11; stump.visible = false; g.add(stump);
-    trees.push({ g, o, stump, x, z, logs: D.TREE_LOGS, down: 0, shake: 0, chop: 0, grow: 1 });
+    const apples = [];
+    if (farm) for (let a = 0; a < D.TREE_FRUIT; a++) { const ap = inst('food', 'apple', 0.3), ang = a * Math.PI / 2 + 0.4; ap.position.set(Math.cos(ang) * 0.5, (o.userData.h || 2) * (0.5 + (a % 2) * 0.15), Math.sin(ang) * 0.5); g.add(ap); apples.push(ap); }
+    trees.push({ g, o, stump, apples, x, z, logs: farm ? D.TREE_FRUIT : D.TREE_LOGS, down: 0, shake: 0, chop: 0, grow: 1 });
   });
+  if (farm) { buildHuts(); return; }
   // the big campfire
   const fg2 = new THREE.Group(); fg2.position.set(FIRE.x, 0, FIRE.z); root.add(fg2);
   fg2.add(inst('camp', 'campfire-pit', 1.2));
@@ -1585,8 +1623,8 @@ function buildHuts() {
   HUT_AT.forEach(([x, z], k) => {
     const lvl = s.huts[k]; if (!lvl) return;
     const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
-    const tent = inst('camp', lvl > 1 ? 'structure-canvas' : 'tent-canvas', lvl > 1 ? 1.4 : 1.1); g.add(tent);
-    const axe = inst('camp', 'tool-axe', 0.5); axe.position.set(0.55, 0, 0.45); axe.rotation.z = 0.4; g.add(axe);
+    const tent = isFarm() ? inst('camp', lvl > 1 ? 'structure-canvas' : 'structure', lvl > 1 ? 1.4 : 1.2) : inst('camp', lvl > 1 ? 'structure-canvas' : 'tent-canvas', lvl > 1 ? 1.4 : 1.1); g.add(tent);
+    const axe = inst('camp', isFarm() ? 'tool-hoe' : 'tool-axe', 0.5); axe.position.set(0.55, 0, 0.45); axe.rotation.z = 0.4; g.add(axe);
     huts.push({ g, axe, k, x, z, t: rnd(0, 1), reveal: 0, swing: 0 });
   });
 }
@@ -1598,6 +1636,12 @@ function standingTree(x, z, maxD) {
 // one log comes off a tree; it falls over when its logs are gone
 function chopLog(t) {
   const s = sw(); t.logs--; t.shake = 1; s.chopped++;
+  if (isFarm()) { // apples come off one by one; the tree stays
+    const ap = t.apples[t.logs]; let from = new THREE.Vector3(t.x, 1.4, t.z);
+    if (ap) { ap.visible = false; from = ap.getWorldPosition(new THREE.Vector3()); }
+    if (t.logs <= 0) t.down = D.treeRegrow(Math.max(1, s.mach[0]));
+    return from;
+  }
   if (t.logs <= 0) { t.down = D.treeRegrow(Math.max(1, s.mach[0])); t.grow = 0; play('chop', { rate: 0.7 }); }
   return new THREE.Vector3(t.x, 1.0, t.z);
 }
@@ -1614,11 +1658,16 @@ function updateCamp(dt) {
   const s = sw(), pp = player.o.position;
   // trees: shaking, falling over and growing back
   for (const t of trees) {
-    if (t.logs <= 0) {
+    if (t.logs <= 0 && t.apples.length) { // fruit grows back on the same tree
+      t.down -= dt;
+      if (t.down <= 0) { t.logs = D.TREE_FRUIT; t.apples.forEach(a => { a.visible = true; a.scale.setScalar(0.01); }); t.grow = 0.01; }
+    } else if (t.logs <= 0) {
       t.down -= dt;
       t.o.visible = t.down <= 0; t.stump.visible = t.down > 0;
       if (t.down <= 0) { t.logs = D.TREE_LOGS; t.grow = 0.01; }
     }
+    if (t.apples.length) { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 1.5); t.apples.forEach(a => a.visible && a.scale.setScalar(Math.max(0.01, easeBack(t.grow)))); } }
+    else
     if (t.grow < 1 && t.logs > 0) { t.grow = Math.min(1, t.grow + dt * 1.2); const e = easeBack(t.grow); t.o.scale.setScalar(Math.max(0.01, e)); }
     t.shake = Math.max(0, t.shake - dt * 4); t.o.rotation.z = Math.sin(gameT * 40) * 0.06 * t.shake;
   }
@@ -1626,14 +1675,19 @@ function updateCamp(dt) {
   if (!player.stack.length || player.stack.length + player.incoming < D.BAG[s.bag]) {
     const t = standingTree(pp.x, pp.z, 1.35);
     if (t && player.stack.length + player.incoming < D.BAG[s.bag]) {
-      t.chop += dt / D.AXE[s.axe]; t.shake = Math.max(t.shake, 0.4);
+      t.chop += dt / (isFarm() ? D.PICK[s.axe] : D.AXE[s.axe]); t.shake = Math.max(t.shake, 0.4);
       if (t.chop >= 1) {
         t.chop = 0; const from = chopLog(t);
         player.incoming++; fly(0, from, () => stackTop(player), 0.3, 'stack', () => { player.incoming--; player.stack.push(0); });
-        play('chop', { gap: 90, rate: rnd(0.9, 1.15) });
+        play(isFarm() ? 'pop' : 'chop', { gap: 90, rate: rnd(0.9, 1.15) });
       }
     }
   }
+  if (isCamp()) updateFire(dt);
+  updateHuts(dt);
+}
+function updateFire(dt) {
+  const s = sw();
   // feeding the fire
   fireObj.feed -= dt;
   if (fireObj.feed <= 0 && addToFire(player, true)) fireObj.feed = 0.15;
@@ -1673,7 +1727,10 @@ function updateCamp(dt) {
   fireTag.innerHTML = `<img src="./icons/campfire-pit.png" alt=""><span>${low ? (s.fuel ? 'Add logs!' : 'Fire is out!') : `${Math.ceil(s.fuel)}/${D.FIRE_MAX}`}</span>`;
   const at = toScreen(new THREE.Vector3(FIRE.x, 1.7, FIRE.z)), r = view.getBoundingClientRect();
   fireTag.style.transform = `translate(${at.x - r.left}px,${at.y - r.top}px) translate(-50%,-100%)`;
-  // woodcutter huts chop the nearest tree and send the logs to the log pile
+}
+// woodcutter huts (picker sheds on the farm) take from the nearest tree and send it to the pile
+function updateHuts(dt) {
+  const s = sw(), pp = player.o.position;
   for (const h of huts) {
     const lv = s.huts[h.k]; h.t -= dt;
     if (h.reveal < 1) { h.reveal = Math.min(1, h.reveal + dt * 1.6); h.g.scale.setScalar(Math.max(0.01, easeBack(h.reveal))); }
@@ -1684,7 +1741,7 @@ function updateCamp(dt) {
     if (!t || s.tray[0] >= D.trayCap(s.mach[0])) continue;
     const from = chopLog(t); h.swing = 1; s.tray[0]++;
     const tr = TRAY(0); fly(0, from, () => new THREE.Vector3(tr.x, 0.2, tr.z), 1.0, 'tray', () => syncTray(0));
-    if (dist2(pp, h.x, h.z) < 49) play('chop', { gap: 150, vol: 0.5, rate: 1.2 });
+    if (dist2(pp, h.x, h.z) < 49) play(isFarm() ? 'pop' : 'chop', { gap: 150, vol: 0.5, rate: 1.2 });
   }
 }
 // customers only come at night if the campfire is burning
@@ -1703,8 +1760,8 @@ function updateJack(wk, dt, cap, idx) {
     return;
   }
   wk.state = 'chop';
-  if (s.fuel <= 3 && wk.stack.includes(0)) { wk.state = 'toFire'; return; }
-  if (wk.stack.length + wk.incoming >= cap) { wk.state = s.fuel <= 5 ? 'toFire' : 'toCounter'; return; }
+  if (isCamp() && s.fuel <= 3 && wk.stack.includes(0)) { wk.state = 'toFire'; return; }
+  if (wk.stack.length + wk.incoming >= cap) { wk.state = isCamp() && s.fuel <= 5 ? 'toFire' : 'toCounter'; return; }
   const t = (wk.tree && wk.tree.logs > 0) ? wk.tree : standingTree(p.x, p.z, 30);
   wk.tree = t;
   if (!t) { if (wk.stack.length) wk.state = 'toCounter'; else moveAnim(wk, false, dt); return; }
@@ -1715,7 +1772,7 @@ function updateJack(wk, dt, cap, idx) {
   if (t.chop >= 1) {
     t.chop = 0; const from = chopLog(t);
     wk.incoming++; fly(0, from, () => stackTop(wk), 0.3, 'stack', () => { wk.incoming--; wk.stack.push(0); });
-    if (dist2(player.o.position, p.x, p.z) < 49) play('chop', { gap: 150, vol: 0.5 });
+    if (dist2(player.o.position, p.x, p.z) < 49) play(isFarm() ? 'pop' : 'chop', { gap: 150, vol: 0.5 });
   }
 }
 
@@ -1732,6 +1789,219 @@ function updatePileTag() {
   pileTag.style.transform = `translate(${at.x - r.left}px,${at.y - r.top}px) translate(-50%,-100%)`;
 }
 
+// ---------- Fruit Farm: crows that eat the apples, and scarecrows ----------
+const isFarm = () => W().id === 'farm';
+const isRobot = () => W().id === 'robot';
+const isForest = () => isCamp() || isFarm();
+const SCARE_AT = [[8.3, -3.4], [11.3, 1.5], [8.4, 4.9]];
+let crows = [], scarecrows = [], crowT = 10;
+const crowMat = new THREE.MeshLambertMaterial({ color: 0x2b2633 }), beakMat = new THREE.MeshLambertMaterial({ color: 0xffa630 });
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+function makeCrow() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), crowMat); body.scale.set(1, 0.85, 1.3); g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), crowMat); head.position.set(0, 0.17, 0.22); g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 8), beakMat); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.15, 0.42); g.add(beak);
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), eyeMat); e.position.set(sx * 0.075, 0.23, 0.32); g.add(e);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 5), pupilMat); pu.position.set(sx * 0.08, 0.235, 0.365); g.add(pu);
+  }
+  const wings = [];
+  for (const sx of [-1, 1]) { const w = new THREE.Group(); w.position.set(sx * 0.17, 0.06, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.24), crowMat); m.position.x = sx * 0.18; w.add(m); g.add(w); wings.push(w); }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.2), crowMat); tail.position.set(0, 0.03, -0.33); tail.rotation.x = -0.3; g.add(tail);
+  g.userData.wings = wings;
+  return g;
+}
+function makeScarecrow() {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x9a6a3e });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.9, 8), wood); post.position.y = 0.95; post.castShadow = true; g.add(post);
+  const arms = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.08), wood); arms.position.y = 1.35; g.add(arms);
+  const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.3), new THREE.MeshLambertMaterial({ color: 0xe2574c })); shirt.position.y = 1.25; shirt.castShadow = true; g.add(shirt);
+  for (const sx of [-1, 1]) { const straw = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), new THREE.MeshLambertMaterial({ color: 0xf2cf5b })); straw.rotation.z = sx * Math.PI / 2; straw.position.set(sx * 0.72, 1.35, 0); g.add(straw); }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), new THREE.MeshLambertMaterial({ color: 0xf0d9a8 })); head.position.y = 1.75; g.add(head);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), pupilMat); e.position.set(sx * 0.08, 1.79, 0.2); g.add(e); }
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 16), new THREE.MeshLambertMaterial({ color: 0xe8b84a })); brim.position.y = 1.9; g.add(brim);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.3, 14), new THREE.MeshLambertMaterial({ color: 0xe8b84a })); hat.position.y = 2.06; g.add(hat);
+  return g;
+}
+function buildFarm() {
+  crows = []; crowT = 12; buildScarecrows();
+}
+function buildScarecrows() {
+  for (const sc of scarecrows) root.remove(sc.g);
+  scarecrows = [];
+  SCARE_AT.forEach(([x, z], k) => {
+    if (!sw().scare[k]) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const body = makeScarecrow(); g.add(body);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(D.SCARE_RANGE - 0.06, D.SCARE_RANGE, 48), new THREE.MeshBasicMaterial({ color: 0xe8b84a, transparent: true, opacity: 0.25, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+    scarecrows.push({ g, body, x, z, shake: 0, reveal: 0 });
+  });
+}
+const scaredBy = (x, z) => scarecrows.find(sc => (sc.x - x) ** 2 + (sc.z - z) ** 2 < D.SCARE_RANGE ** 2);
+function fruitTree(not) { const ok = trees.filter(t => t.logs > 0 && t !== not && !crows.some(c => c.tree === t && c.state !== 'away')); return ok.length ? pick(ok) : null; }
+function spawnCrow() {
+  const t = fruitTree(); if (!t) return;
+  const o = makeCrow(); o.position.set(t.x + rnd(6, 9), 6, t.z + rnd(-4, 4)); root.add(o);
+  crows.push({ o, tree: t, state: 'in', eat: 2.5, t: 0 });
+  play('clink', { rate: 1.8, gap: 300, vol: 0.4 });
+}
+function shoo(c, byPlayer) {
+  const s = sw(); c.state = 'away'; c.t = 0; s.shooed++;
+  const at = toScreen(c.o.position);
+  if (byPlayer) { s.coins += 2; floatText(at.x, at.y - 20, 'Shoo! +2'); } else floatText(at.x, at.y - 20, 'Shoo!');
+  play('pop', { gap: 60, rate: 1.6 }); refreshPads();
+}
+function updateFarm(dt) {
+  const s = sw(), pp = player.o.position;
+  if (s.sold >= 8) {
+    crowT -= dt;
+    if (crowT <= 0) { crowT = D.crowEvery(s.sold) * rnd(0.8, 1.2); if (crows.length < D.MAX_CROWS) spawnCrow(); }
+  }
+  for (let k = crows.length - 1; k >= 0; k--) {
+    const c = crows[k], o = c.o, w = o.userData.wings; c.t += dt;
+    const flap = c.state === 'eat' ? Math.sin(c.t * 3) * 0.15 : Math.sin(c.t * 22) * 0.7;
+    w[0].rotation.z = flap; w[1].rotation.z = -flap;
+    if (c.state === 'in') {
+      const tx = c.tree.x, ty = 2.05, tz = c.tree.z, d = Math.hypot(tx - o.position.x, ty - o.position.y, tz - o.position.z);
+      faceTo(o, tx - o.position.x, tz - o.position.z, dt, 8);
+      if (d < 0.15) { const sc = scaredBy(tx, tz); if (sc) { sc.shake = 1; shoo(c, false); } else { c.state = 'eat'; c.eat = 2.5; } }
+      else { const st = Math.min(d, 3.2 * dt); o.position.x += (tx - o.position.x) / d * st; o.position.y += (ty - o.position.y) / d * st; o.position.z += (tz - o.position.z) / d * st; }
+    } else if (c.state === 'eat') {
+      o.position.y = 2.05 + Math.abs(Math.sin(c.t * 5)) * 0.05;
+      c.eat -= dt;
+      if (c.eat <= 0) {
+        c.eat = 3;
+        if (c.tree.logs > 0) { c.tree.logs--; c.tree.shake = 0.6; if (c.tree.apples[c.tree.logs]) c.tree.apples[c.tree.logs].visible = false; if (c.tree.logs <= 0) c.tree.down = D.treeRegrow(Math.max(1, s.mach[0])); play('pop', { gap: 200, rate: 0.6, vol: 0.4 }); }
+        else { const t2 = fruitTree(c.tree); if (t2) { c.tree = t2; c.state = 'in'; } else { c.state = 'away'; c.t = 0; } }
+      }
+      const sc = scaredBy(c.tree.x, c.tree.z);
+      if (sc) { sc.shake = 1; shoo(c, false); }
+      else if (Math.hypot(pp.x - c.tree.x, pp.z - c.tree.z) < 1.8) shoo(c, true);
+    } else {
+      o.position.x += 4 * dt; o.position.y += 2.5 * dt; o.rotation.y = Math.PI / 2;
+      if (c.t > 3) { root.remove(o); crows.splice(k, 1); }
+    }
+  }
+  for (const sc of scarecrows) {
+    if (sc.reveal < 1) { sc.reveal = Math.min(1, sc.reveal + dt * 1.6); sc.body.scale.setScalar(Math.max(0.01, easeBack(sc.reveal))); }
+    sc.shake = Math.max(0, sc.shake - dt * 2); sc.body.rotation.z = Math.sin(gameT * 25) * 0.12 * sc.shake;
+  }
+}
+
+// ---------- Robot Factory: the generator, batteries and solar panels ----------
+const GEN = { x: 8.7, z: -1.4 };
+const SOLAR_AT = [[11.9, -4.2], [11.9, 0.4], [11.9, 4.6]];
+let genObj = null, solars = [], powerTag = null, genFeedT = 0;
+function procBattery(size) {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.7, 18), new THREE.MeshLambertMaterial({ color: 0x3ccf6a })); body.position.y = 0.35; body.castShadow = true; inner.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.22, 18), new THREE.MeshLambertMaterial({ color: 0x2b2633 })); band.position.y = 0.11; inner.add(band);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.09, 12), new THREE.MeshLambertMaterial({ color: 0xc9ccd6 })); cap.position.y = 0.74; inner.add(cap);
+  inner.scale.setScalar(size); g.userData = { h: 0.78 * size, anims: [] };
+  return g;
+}
+function procBed(crop, size) {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.22, 1.2), new THREE.MeshLambertMaterial({ color: 0x7a4f2e })); soil.position.y = 0.11; soil.castShadow = soil.receiveShadow = true; inner.add(soil);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), new THREE.MeshLambertMaterial({ color: 0xb7794a })); rim.position.y = 0.06; inner.add(rim);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const c = inst('food', crop, 0.34); c.position.set(-0.36 + i * 0.36, 0.22, -0.36 + j * 0.36); c.rotation.y = (i + j) * 1.3; inner.add(c); }
+  inner.scale.setScalar(size / 1.3); g.userData = { h: 0.55 * size, anims: [] };
+  return g;
+}
+function srcModel(l, size, rot) {
+  if (l.src[0] !== 'proc') return inst(l.src[0], l.src[1], size, rot);
+  const [kind, crop] = l.src[1].split(':');
+  return kind === 'bed' ? procBed(crop, size) : new THREE.Group();
+}
+function buildRobot() {
+  solars = []; powerTag = null; genFeedT = 0;
+  const wd = W();
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.x1 - FIELD.x0, FIELD.z1 - FIELD.z0), new THREE.MeshLambertMaterial({ color: new THREE.Color(wd.ground).multiplyScalar(0.85) }));
+  fg.rotation.x = -Math.PI / 2; fg.position.set((FIELD.x0 + FIELD.x1) / 2, 0.003, (FIELD.z0 + FIELD.z1) / 2); fg.receiveShadow = true; root.add(fg);
+  // a yellow safety rail with a gap for the gate
+  const rail = new THREE.MeshLambertMaterial({ color: 0xffb020 }), postM = new THREE.MeshLambertMaterial({ color: 0x5c6478 });
+  for (const [z0, z1] of [[FIELD.z0 + 1.2, GATE.z0], [GATE.z1, FIELD.z1 - 1.0]]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, z1 - z0), rail); r.position.set(GATE.x, 0.75, (z0 + z1) / 2); root.add(r);
+    const r2 = r.clone(); r2.position.y = 0.4; root.add(r2);
+    for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / Math.max(1, Math.round((z1 - z0) / 1.5))) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), postM); p.position.set(GATE.x, 0.45, z); p.castShadow = true; root.add(p); }
+  }
+  // the generator
+  const g = new THREE.Group(); g.position.set(GEN.x, 0, GEN.z); root.add(g);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.12, 24), new THREE.MeshLambertMaterial({ color: 0x5c6478 })); pad.position.y = 0.06; pad.receiveShadow = true; g.add(pad);
+  const body = inst('factory', 'machine-fortified', 2.0); body.position.y = 0.12; g.add(body);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffe066 })); core.position.y = (body.userData.h || 1.6) + 0.5; g.add(core);
+  const light = new THREE.PointLight(0xffd23f, 3, 7); light.position.y = core.position.y; g.add(light);
+  add(inst('factory', 'pipe-large-long', 1.6), GEN.x - 1.6, 0, GEN.z - 1.4, Math.PI / 2);
+  genObj = { g, core, light };
+  buildSolars();
+}
+function buildSolars() {
+  for (const p of solars) root.remove(p.g);
+  solars = [];
+  SOLAR_AT.forEach(([x, z], k) => {
+    if (!sw().solar[k]) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 8), new THREE.MeshLambertMaterial({ color: 0xc9ccd6 })); post.position.y = 0.45; g.add(post);
+    const panel = new THREE.Group(); panel.position.y = 0.95; panel.rotation.x = -0.55; g.add(panel);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 1.0), new THREE.MeshLambertMaterial({ color: 0xc9ccd6 })); panel.add(frame);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const cell = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.44), new THREE.MeshLambertMaterial({ color: 0x2a4a9a, emissive: 0x0a1430 })); cell.position.set(-0.48 + i * 0.48, 0.01, -0.23 + j * 0.46); panel.add(cell); }
+    solars.push({ g, panel, x, z, t: rnd(0, 3), reveal: 0, glow: 0 });
+  });
+}
+function feedGen(car, isPlayer) {
+  const s = sw(), cap = D.GEN_CAP[s.gen];
+  if (s.power > cap - 1 || dist2(car.o.position, GEN.x, GEN.z) > 3.2) return false;
+  const idx = car.stack.lastIndexOf(0); if (idx < 0) return false;
+  car.stack.splice(idx, 1); s.power = Math.min(cap, s.power + D.BATTERY_POWER); s.charged++; if (s.charged === 3) refreshPads();
+  fly(0, stackTop(car), () => new THREE.Vector3(GEN.x, 1.4, GEN.z), 0.25, 'gen', null);
+  if (isPlayer) play('zap', { gap: 60, rate: 1.4, vol: 0.5 });
+  return true;
+}
+const powerOut = () => isRobot() && sw().power <= 0;
+function updateRobot(dt) {
+  const s = sw(), cap = D.GEN_CAP[s.gen];
+  genFeedT -= dt;
+  if (genFeedT <= 0 && feedGen(player, true)) genFeedT = 0.15;
+  for (const p of solars) {
+    if (p.reveal < 1) { p.reveal = Math.min(1, p.reveal + dt * 1.6); p.g.scale.setScalar(Math.max(0.01, easeBack(p.reveal))); }
+    p.t += dt; p.glow = Math.max(0, p.glow - dt * 2);
+    if (p.t >= D.SOLAR_EVERY) { p.t = 0; if (s.power < cap) { s.power = Math.min(cap, s.power + 1); p.glow = 1; beam(new THREE.Vector3(p.x, 1.0, p.z), new THREE.Vector3(GEN.x, 1.6, GEN.z), 0xffe066); } }
+  }
+  for (let k = beams.length - 1; k >= 0; k--) { const b = beams[k]; b.t += dt; b.m.material.opacity = Math.max(0, 0.9 - b.t * 4); if (b.t > 0.25) { root.remove(b.m); beams.splice(k, 1); } }
+  const f = s.power / cap;
+  genObj.core.scale.setScalar(0.4 + f * 0.7 + Math.sin(gameT * 6) * 0.04 * f);
+  genObj.core.material.color.setHex(s.power > 0 ? 0xffe066 : 0x5c6478);
+  genObj.light.intensity = s.power > 0 ? 1 + f * 4 : 0;
+  if (!powerTag || !powerTag.isConnected) { powerTag = document.createElement('div'); tags.appendChild(powerTag); }
+  const low = s.power <= cap * 0.2;
+  powerTag.className = 'tag' + (low ? ' sad' : '');
+  powerTag.innerHTML = `<img src="./icons/battery.png" alt=""><span>${s.power <= 0 ? 'No power!' : low ? 'Low power' : `${Math.floor(s.power)}/${cap}`}</span>`;
+  const at = toScreen(new THREE.Vector3(GEN.x, 3.2, GEN.z)), r = view.getBoundingClientRect();
+  powerTag.style.transform = `translate(${at.x - r.left}px,${at.y - r.top}px) translate(-50%,-100%)`;
+  const nb = $('rush');
+  if (s.power <= 0) { nb.textContent = 'Power cut! The machines have stopped. Put batteries in the generator'; nb.classList.add('on'); }
+}
+// a robot helper: when the power runs low it takes batteries to the generator, otherwise it carries like any helper
+function updateBot(wk, dt, cap) {
+  const s = sw(), capP = D.GEN_CAP[s.gen];
+  if (wk.state === 'toGen') {
+    if (walkVia(wk, GEN.x - 1.1, GEN.z + 0.9, 2.6, dt)) { wk.tick -= dt; if (wk.tick <= 0) { wk.tick = 0.15; if (!feedGen(wk, false)) { wk.state = wk.stack.length ? 'toCounter' : 'idle'; wk.wait = 0.2; } } }
+    return true;
+  }
+  if (wk.state === 'toBat') {
+    const tr = TRAY(0);
+    if (walkTo(wk, tr.x + 0.55, tr.z + 0.3, 2.4, dt)) {
+      serveActions(wk, dt, cap, false);
+      if (!wk.incoming && (wk.stack.length >= cap || s.tray[0] === 0 || wk.stack.length >= 4)) wk.state = wk.stack.includes(0) ? 'toGen' : 'idle';
+    }
+    return true;
+  }
+  if (wk.state === 'idle' && !wk.stack.length && s.power < capP * 0.5 && s.tray[0] > 0) { wk.state = 'toBat'; return true; }
+  return false;
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -1743,7 +2013,9 @@ function frame(now) {
   if (cashierObj && cashierObj.a) cashierObj.a.mixer.update(dt);
   if (cashier2Obj && cashier2Obj.a) cashier2Obj.a.mixer.update(dt);
   if (isSpace()) updateSpace(dt);
-  if (isCamp()) updateCamp(dt);
+  if (isForest()) updateCamp(dt);
+  if (isFarm()) updateFarm(dt);
+  if (isRobot()) updateRobot(dt);
   updatePileTag();
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
@@ -1852,18 +2124,22 @@ function showWorlds() {
 const INTRO = {
   snack: 'Make snacks, carry them to the counter and sell them. Watch out for sneaky thieves!',
   space: 'Aliens live in the craters past the blue force field. Walk into them and your shield zaps them for royal jelly. Sell the jelly, then hire laser troopers and build laser cannons.',
+  farm: 'Pick apples in the orchard and grow vegetables to sell. Shoo the crows away before they eat your apples, and build scarecrows to keep them off.',
+  robot: 'Make batteries and robot parts. Every machine except the battery maker runs on power, so keep the generator topped up with batteries, or the factory stops.',
   camp: 'Chop trees in the forest for logs and sell them. When night falls, keep the campfire burning so campers keep coming.',
 };
 const HELP_EXTRA = {
   snack: '<li><b>Drive-through</b> cars buy lots at once. Catch <b>thieves</b> by running into them.</li>',
   space: '<li><b>Walk into the aliens</b> past the blue force field. Your shield zaps them and they drop <b>royal jelly</b>. A bigger shield zaps faster.</li><li><b>Laser troopers</b> hunt aliens and bring the jelly back. <b>Laser cannons</b> zap aliens near them and beam the jelly to the jelly tank.</li><li>If an alien <b>raids</b> your counter, run over and zap it!</li>',
+  farm: '<li><b>Stand next to an apple tree</b> in the orchard to pick its apples. They grow back.</li><li><b>Crows</b> land on trees and eat the apples. Run to the tree to shoo them. <b>Scarecrows</b> keep crows away from trees near them.</li><li><b>Fruit pickers</b> pick apples for you, and <b>picker sheds</b> send apples to the apple barrel.</li>',
+  robot: '<li>Every machine except the battery maker needs <b>power</b>. Carry batteries to the big <b>generator</b> in the yard to charge it. If it runs out, the machines stop.</li><li><b>Solar panels</b> charge the generator slowly by themselves, and <b>robot helpers</b> bring it batteries when it runs low.</li><li>Catch <b>rogue robots</b> before they get away with your parts.</li>',
   camp: '<li>Catch <b>thieves</b> by running into them before they get away with your logs and fish.</li><li><b>Stand next to a tree</b> in the forest to chop it for logs. A sharper axe chops faster.</li><li><b>At night</b> campers only come while the <b>campfire</b> burns, and they pay more. Walk to it with logs to add them. Keep it going all night for a bonus.</li><li><b>Lumberjacks</b> chop trees and keep the fire going. <b>Woodcutter huts</b> chop trees nearby and send the logs to the log pile.</li>',
 };
 function showHelp() {
   const wd = W(), first = wd.lines[0].name.toLowerCase();
   showModal(`<h2>How to play</h2><ol>
     <li><b>Move</b>: drag anywhere on the screen (or use the arrow keys).</li>
-    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'camp' ? '<b>Chop trees</b> for logs, and <b>walk to a machine</b> to pick up what it makes' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
+    <li>${wd.id === 'space' ? '<b>Zap aliens</b> for royal jelly, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'camp' ? '<b>Chop trees</b> for logs, and <b>walk to a machine</b> to pick up what it makes' : wd.id === 'farm' ? '<b>Pick apples</b> from the trees, and <b>walk to a vegetable patch</b> to pick up what it grows' : `<b>Walk to a machine</b> to pick up the ${first} it makes`}. They stack up in your arms.</li>
     <li><b>Walk to the orange Drop mat</b> to put them on the counter.</li>
     <li>Customers take what they want. <b>Stand on the green Serve mat</b> so they can pay.</li>
     <li><b>Walk onto the yellow Money mat</b> by the counter to pick up the coins. They pile up on your back.</li>
@@ -1930,6 +2206,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, crows: () => crows, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);

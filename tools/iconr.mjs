@@ -3,11 +3,11 @@ import fs from 'fs';
 const api = await boot({});
 const THREE = await import('three');
 const out = [];
-for (const w of [0, 1, 2]) {
+for (const w of [0, 1, 2, 3, 4]) {
   if (w) { await api.goWorld(w, false); await new Promise(r => setTimeout(r, 300)); }
   const wd = api.D.WORLDS[w];
   for (const l of [...wd.lines, ...wd.recipes]) {
-    if (l.item[0] === 'proc') continue;
+    if (l.item[0] === 'proc' && l.item[1] !== 'battery') continue;
     const o = api.itemModel(l, 1); o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
     const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
