@@ -19,7 +19,7 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - **Goals** at the top left: tap when green to collect a reward.
 - **Bigger rooms**: a west wing, a back kitchen with recipe stations, and a south hall with a **second counter** and its own queue and cashier.
 - **Events**: party orders, machines that jam (stand next to fix, or hire a mechanic) and golden items to grab.
-- Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**, then **Fruit Farm**, **Robot Factory**, **Pirate Cove**, **Delivery Town** and **Pit Stop**.
+- Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**, then **Fruit Farm**, **Robot Factory**, **Pirate Cove**, **Delivery Town**, **Pit Stop**, **Haunted Hollow**, **Fort Defence**, **Arcade Hall**, **Hex Kingdom** and **Brick City**.
 
 ## The worlds
 - **Snack Factory**: the drive-through road and sneaky thieves (up to 3 at once) who grab from the counter. Thieves raid the Survival Camp too.
@@ -30,6 +30,11 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - **Pirate Cove**: stand on the red **X** marks on the beach to dig up treasure (new ones appear). **Pirate rowboats** come in from the sea and their raiders run for your counter: catch them, or build up to three **shore cannons** to sink the boats first. A **bigger shovel**, **deckhands** and **digger shacks** help.
 - **Delivery Town**: houses across the road put in **doorstep orders**. Carry what they want to their front door before the timer runs out for double pay. Later, **delivery vans** take stock from the counter and drive it round for you.
 - **Pit Stop**: race cars lap the track and pull into the red **pit mats** wanting parts. Bring them over to send the car back out for double pay. Buy more **pit boxes** and hire **pit crew** to keep up.
+- **Haunted Hollow**: a graveyard at night. Stand next to a ghost and your **lantern** catches it in a jar to sell. Some ghosts float into the shop to scare customers away. A **brighter lantern**, **ghost hunters** and three **ghost lamps** help.
+- **Fort Defence**: UFOs fly down a dirt path towards the shop and take stock from the counter if they get there. Walk near them and your **blaster** zaps them for crystals. Build a **ballista, cannon, catapult and turret** along the path (each can be made stronger) and hire **soldiers**.
+- **Arcade Hall**: buy up to six **arcade games** for the hall. Gamers play them, but only if they have **tokens**: stand on a game's pink Tokens mat to fill it and pick up the coins it has made. **Attendants** fill games for you.
+- **Hex Kingdom**: an island kingdom. Buy **new pieces of land**; each one makes **royal gold**. Walk onto your land to collect it. Full land sends gold to the cart, and **villagers** collect it too.
+- **Brick City**: make coloured bricks, start up to four **building sites** and carry bricks to them floor by floor. Every finished floor pays **rent** on the site's mat. **Builders** carry bricks for you.
 - A world with a cashier and at least one worker keeps earning while you are away (up to 4 hours).
 - Progress is saved on the device (localStorage, key `tinyworks-save-v2`).
 

@@ -1,6 +1,6 @@
 import { boot } from './harness.mjs';
 import fs from 'fs';
-const api = await boot({});
+const api = await boot({ save: { v:2, world:0, worlds:[...Array(13).keys()].map(k=>({open:true})), muted:true, last:Date.now(), seenHelp:true } });
 const THREE = await import('three');
 const out = [];
 for (const w of (process.env.WORLDS || "0,1,2,3,4,5,6,7").split(",").map(Number)) {

@@ -186,6 +186,11 @@ function worldModels(w) {
   wd.recipes.forEach(r => list.push(r.item, r.src));
   list.push(wd.thief, wd.mechanic);
   const extra = {
+    ghost: [['grave', 'crypt'], ['grave', 'gravestone-round'], ['grave', 'gravestone-cross'], ['grave', 'gravestone-bevel'], ['grave', 'gravestone-broken'], ['grave', 'cross'], ['grave', 'gravestone-decorative'], ['grave', 'pine'], ['grave', 'pine-crooked'], ['grave', 'pumpkin-carved'], ['grave', 'lightpost-double'], ['grave', 'character-ghost']],
+    fort: [['tower', 'spawn-round'], ['tower', 'detail-tree-large'], ['tower', 'detail-tree'], ['tower', 'detail-rocks'], ['tower', 'detail-crystal-large'], ['tower', 'tower-round-base'], ['tower', 'tower-square-bottom-a'], ['tower', 'weapon-ballista'], ['tower', 'weapon-cannon'], ['tower', 'weapon-catapult'], ['tower', 'weapon-turret'], ['tower', 'weapon-ammo-arrow'], ['tower', 'weapon-ammo-cannonball'], ['tower', 'weapon-ammo-boulder'], ['tower', 'weapon-ammo-bullet'], ['tower', 'enemy-ufo-a'], ['tower', 'enemy-ufo-b'], ['tower', 'enemy-ufo-c'], ['tower', 'enemy-ufo-d'], ['arena', 'banner']],
+    arcade: [['arcade', 'column'], ['arcade', 'arcade-machine'], ['arcade', 'pinball'], ['arcade', 'air-hockey'], ['arcade', 'basketball-game'], ['arcade', 'dance-machine'], ['arcade', 'claw-machine'], ['arcade', 'character-gamer']],
+    hex: [['hex', 'water'], ['hex', 'unit-ship'], ...['building-farm', 'building-mill', 'building-mine', 'building-sheep', 'building-watermill', 'building-smelter', 'building-tower', 'building-market', 'building-wizard-tower', 'building-castle'].map(n => ['hex', n])],
+    city: [['shops', 'building-skyscraper-a'], ['shops', 'building-skyscraper-b'], ['shops', 'detail-parasol-a'], ['shops', 'building-a'], ['shops', 'building-c'], ['shops', 'building-e'], ['shops', 'building-g']],
     snack: [['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'box-small'], ['factory', 'box-large'], ['factory', 'cone'], ['shop', 'display-bread'], ['shop', 'display-fruit'], ['shop', 'shelf-boxes'], ['shop', 'freezers-standing'], ['shop', 'wall'], ['shop', 'wall-window'], ['shop', 'gacha-machine']],
     space: [['space', 'turret_single'], ['space', 'turret_double'], ['space', 'weapon_gun'], ['space', 'rock_largeA'], ['space', 'rocket_baseA'], ['space', 'rocket_fuelA'], ['space', 'rocket_sidesA'], ['space', 'rocket_topA'], ['space', 'platform_large'], ['space', 'crater'], ['space', 'craterLarge'], ['space', 'rock_largeB'], ['space', 'structure_detailed']],
     farm: [['camp', 'tree'], ['camp', 'fence'], ['camp', 'fence-doorway'], ['camp', 'grass-large'], ['camp', 'structure'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tool-hoe'], ['food', 'apple'], ['camp', 'tree-autumn'], ['camp', 'box-large']],
@@ -257,6 +262,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
+  ghosts = []; ghostLamps = []; lanternRing = null; ufos = []; towers = []; shots = []; heroGun = null; cabs = []; gamers = []; lands = []; hexBoat = null; sites = [];
   boats = []; shoreGuns = []; balls = []; sea = null; houses = []; vans = []; racers = []; pits = []; crows = []; scarecrows = []; genObj = null; solars = []; powerTag = null; pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
   for (const k in itemPool) delete itemPool[k];
@@ -283,6 +289,11 @@ function buildWorld() {
   if (id === 'pirate') buildPirate();
   if (id === 'town') buildTown();
   if (id === 'race') buildRace();
+  if (id === 'ghost') buildGhost();
+  if (id === 'fort') buildFort();
+  if (id === 'arcade') buildArcade();
+  if (id === 'hex') buildHex();
+  if (id === 'city') buildCity();
   // counters
   counterStacks = [[], []]; pileGroups = [];
   buildCounter(0); if (s.counter2) buildCounter(1);
@@ -417,7 +428,7 @@ function addCashier(pop, ci = 0) {
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
 }
 // the jelly tank and the log pile only show up once a cannon or a hut is there to fill them
-const fedByBuilding = () => isCamp() || isFarm() || isPirate() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : true;
+const fedByBuilding = () => isCamp() || isFarm() || isPirate() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : isGhost() ? sw().lamps.some(Boolean) : isFort() ? sw().towers.some(Boolean) : isHex() ? sw().land > 0 : true;
 const slotOn = i => sw().mach[i] > 0 && !(D.prod(S.world, i).wild && !fedByBuilding());
 function refreshMachines(first) {
   const s = sw();
@@ -616,6 +627,11 @@ function updateWorkers(dt) {
     if (wk.a) wk.a.mixer.update(dt);
     if (wk.hunter && isRobot()) { if (updateBot(wk, dt, cap)) { placeStack(wk); continue; } }
     else if (wk.hunter && isRace()) { if (updateCrew(wk, dt, cap)) { placeStack(wk); continue; } }
+    else if (wk.hunter && isGhost()) { updateGhostHunter(wk, dt, cap); placeStack(wk); continue; }
+    else if (wk.hunter && isFort()) { updateSoldier(wk, dt, cap); placeStack(wk); continue; }
+    else if (wk.hunter && isHex()) { updateVillager(wk, dt, cap); placeStack(wk); continue; }
+    else if (wk.hunter && isArcade()) { if (updateAttendant(wk, dt, cap)) { placeStack(wk); continue; } }
+    else if (wk.hunter && isCity()) { if (updateBuilder(wk, dt, cap)) { placeStack(wk); continue; } }
     else if (wk.hunter) { (isForest() ? updateJack : updateTrooper)(wk, dt, cap, workers.indexOf(wk)); placeStack(wk); continue; }
     if (wk.state === 'idle') {
       moveAnim(wk, false, dt);
@@ -936,11 +952,11 @@ function padDefs() {
     out.push({ id: `m${i}`, x, z: z + 0.2, cost: wd.lines[i].build, label: wd.lines[i].name, icon: wd.lines[i].icon, big: true, done: () => { s.mach[i] = 1; refreshMachines(); play('unlock'); } });
   }
   if (s.sold >= 3) s.mach.forEach((lvl, i) => {
-    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].dig ? 'More treasure' : wd.lines[i].chop || wd.lines[i].pick ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
+    if (i < 6 && lvl && lvl < D.MAX_MACHINE_LVL) { const u = UPPAD(i); out.push({ id: `u${i}-${lvl}`, x: u.x, z: u.z, cost: D.upgradeCost(w, i, lvl), label: wd.lines[i].aliens ? 'More aliens' : wd.lines[i].ghost ? 'More ghosts' : wd.lines[i].ufo ? 'More UFOs' : wd.lines[i].land ? 'Richer land' : wd.lines[i].dig ? 'More treasure' : wd.lines[i].chop || wd.lines[i].pick ? 'Faster trees' : `Faster ${lvl + 1}`, glyph: 'up', done: () => { s.mach[i]++; play('boost'); } }); }
   });
   if (s.sold >= 5 && s.bag < D.BAG.length - 1) out.push({ id: `bag-${s.bag}`, x: GPAD.bag[0], z: GPAD.bag[1], cost: D.bagCost(s.bag), label: `Carry ${D.BAG[s.bag + 1]}`, glyph: 'bag', done: () => { s.bag++; play('boost'); } });
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
-  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 || wd.id === 'town' ? 'Helper' : { space: 'Laser trooper', camp: 'Lumberjack', farm: 'Fruit picker', robot: 'Robot helper', pirate: 'Deckhand', race: 'Pit crew', town: 'Helper' }[wd.id]) : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
+  if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 || wd.id === 'town' ? 'Helper' : { space: 'Laser trooper', camp: 'Lumberjack', farm: 'Fruit picker', robot: 'Robot helper', pirate: 'Deckhand', race: 'Pit crew', town: 'Helper', ghost: 'Ghost hunter', fort: 'Soldier', arcade: 'Attendant', hex: 'Villager', city: 'Builder' }[wd.id]) : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
   if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && slotOn(i) && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
   if (wd.id === 'space') {
@@ -973,8 +989,26 @@ function padDefs() {
       if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: wd.id === 'farm' ? 'Bigger shed' : 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
     });
   }
+  if (wd.id === 'ghost') {
+    if (s.ghosts >= 3 && s.lamp < D.LANTERN.length - 1) out.push({ id: `lamp-${s.lamp}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.lanternCost(s.lamp), label: 'Brighter lantern', glyph: 'star', done: () => { s.lamp++; play('boost'); } });
+    LAMP_AT.forEach(([x, z], k) => { if (!s.lamps[k] && (k ? s.lamps[k - 1] : s.sold >= 10)) out.push({ id: `glamp${k}`, x: x - 0.2, z, cost: D.lampCost(k), label: 'Ghost lamp', glyph: 'star', big: true, done: () => { s.lamps[k] = 1; buildLamps(); refreshMachines(); refreshPads(); play('unlock'); } }); });
+  }
+  if (wd.id === 'fort') {
+    if (s.ufos >= 3 && s.gun < D.GUN.length - 1) out.push({ id: `gun-${s.gun}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.gunCost(s.gun), label: 'Bigger blaster', glyph: 'laser', done: () => { s.gun++; play('boost'); } });
+    TOWER_AT.forEach(([x, z], k) => {
+      if (!s.towers[k] && (k ? s.towers[k - 1] : s.ufos >= 3)) out.push({ id: `tower${k}`, x, z, cost: D.towerCost(k, 0), label: TOWER_KIND[k].name, glyph: 'star', big: true, done: () => { s.towers[k] = 1; buildTowers(); refreshMachines(); refreshPads(); play('unlock'); } });
+      if (s.towers[k] === 1 && s.sold >= 40) out.push({ id: `tower${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.towerCost(k, 1), label: `Stronger ${TOWER_KIND[k].name.toLowerCase()}`, glyph: 'up', done: () => { s.towers[k] = 2; buildTowers(); play('boost'); } });
+    });
+  }
+  if (wd.id === 'arcade') CAB_AT.forEach(([x, z], k) => {
+    if (!s.cabs[k] && (k ? s.cabs[k - 1] : s.sold >= 3)) out.push({ id: `cab${k}`, x: x - 0.2, z, cost: D.cabCost(k), label: CAB_NAMES[k], glyph: 'star', big: true, done: () => { s.cabs[k] = 1; buildCabs(); play('unlock'); } });
+  });
+  if (wd.id === 'hex' && s.land < D.LANDS) { const { x, z } = hexPos(s.land); out.push({ id: `land${s.land}`, x, z, cost: D.landCost(s.land), label: 'New land', glyph: 'star', big: true, done: () => { s.land++; buildLands(); const l = lands[lands.length - 1]; if (l) l.reveal = 0; refreshMachines(); refreshPads(); play('world'); } }); }
+  if (wd.id === 'city') SITE_AT.forEach(([x, z], k) => {
+    if (s.sites[k] < 0 && (k ? s.sites[k - 1] >= 1 : s.sold >= 3)) out.push({ id: `site${k}`, x, z, cost: D.siteCost(k), label: 'Building site', glyph: 'shop', big: true, done: () => { s.sites[k] = 0; buildSites(); play('unlock'); } });
+  });
   if (wd.id === 'snack' && built >= 3 && !s.drive) out.push({ id: 'drive', x: GPAD.drive[0], z: GPAD.drive[1], cost: D.DRIVE_COST, label: 'Drive-through', glyph: 'car', big: true, done: () => { s.drive = true; buildDrive(); play('unlock'); } });
-  if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools', farm: 'Juicier fruit', robot: 'Shinier parts', pirate: 'Shinier gold', town: 'Fancier wrapping', race: 'Better parts' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
+  if (built >= 2 && s.price < D.PRICE_UP.length - 1) out.push({ id: `price-${s.price}`, x: GPAD.price[0], z: GPAD.price[1], cost: D.priceCost(s.price), label: { snack: 'Tastier food', space: 'Shinier rocks', camp: 'Better tools', farm: 'Juicier fruit', robot: 'Shinier parts', pirate: 'Shinier gold', town: 'Fancier wrapping', race: 'Better parts', ghost: 'Spookier stock', fort: 'Better gear', arcade: 'Shinier prizes', hex: 'Royal quality', city: 'Stronger bricks' }[wd.id], glyph: 'tag', done: () => { s.price++; play('boost'); } });
   if (built >= 3 && s.shop < D.SHOP.length - 1) out.push({ id: `shop-${s.shop}`, x: GPAD.shop[0], z: GPAD.shop[1], cost: D.shopCost(s.shop), label: 'Bigger shop', glyph: 'shop', done: () => { s.shop++; play('boost'); } });
   if (s.mach[5] && D.WORLDS[w + 1] && !S.worlds[w + 1].open) out.push({ id: 'world', x: GPAD.world[0], z: GPAD.world[1], cost: D.NEXT_WORLD_COST, label: D.WORLDS[w + 1].name, glyph: 'star', big: true, done: () => { S.worlds[w + 1].open = true; save(); setTimeout(() => goWorld(w + 1, true), 400); } });
   return out;
@@ -1058,6 +1092,11 @@ function pickGoal() {
   if (powerOut()) return { x: car.stack.includes(0) ? GEN.x : TRAY(0).x, z: car.stack.includes(0) ? GEN.z : TRAY(0).z, msg: car.stack.includes(0) ? 'Put the batteries in the generator' : 'Power cut! Grab batteries for the generator', always: true };
   if (isTown()) { const h = houses.find(h => h.order && !h.order.van && h.order.wants.some(w => w.got < w.qty && car.stack.includes(w.p))); if (h) { const d = doorOf(h); return dist2(car.o.position, d.x, d.z) < 0.8 ? null : { x: d.x, z: d.z, msg: 'Take the order to the house on the orange Deliver mat' }; } }
   if (isRace()) { const p = pits.find(p => p.car && p.car.state === 'wait' && p.car.wants.some(w => w.got < w.qty && car.stack.includes(w.p))); if (p) return dist2(car.o.position, p.x - 1.8, p.z) < 0.8 ? null : { x: p.x - 1.8, z: p.z, msg: 'Stand on the red Pit mat to fix the race car' }; }
+  if (isGhost()) { const hg = ghosts.find(g => g.haunt && g.state === 'haunt'); if (hg) return { x: hg.o.position.x, z: hg.o.position.z, msg: 'A ghost is heading for your customers! Catch it with your lantern', always: true }; }
+  if (isArcade() && car.stack.includes(0)) { const c = cabs.filter(c => sw().cabTok[c.k] < D.CAB_TOKENS / 2)[0]; if (c) { const m = cabMat(c); return dist2(car.o.position, m.x, m.z) < 0.6 ? null : { x: m.x, z: m.z, msg: 'Put tokens in the game on the pink Tokens mat' }; } }
+  if (isCity() && car.stack.includes(0)) { const st = sites.find(st => st.floors < D.MAX_FLOORS); if (st) { const m = siteMat(st); return dist2(car.o.position, m.x, m.z) < 0.6 ? null : { x: m.x, z: m.z, msg: 'Take bricks to the building site on the orange Bricks mat' }; } }
+  if (isCity()) { const st = sites.find(st => st.rent > 0 && !car.stack.length); if (st && sw().rents < 3) { const m = siteMat(st); return { x: m.x, z: m.z, msg: 'Collect the rent from your building' }; } }
+  if (isArcade()) { const c = cabs.find(c => c.coins > 0); if (c && sw().plays < 5) { const m = cabMat(c); return { x: m.x, z: m.z, msg: 'Collect the coins from the game' }; } }
   const crow = isFarm() && s.shooed < 3 && crows.find(c => c.state === 'eat');
   if (crow) return { x: crow.tree.x, z: crow.tree.z, msg: 'A crow is eating your apples! Run to the tree to shoo it', always: true };
   const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
@@ -1073,7 +1112,7 @@ function pickGoal() {
   if (fw && !car.stack.includes(fw.p) && s.tray[fw.p] > 0 && !s.belt[fw.p]) { const tr = TRAY(fw.p); if (!near(tr.x, tr.z)) return { x: tr.x, z: tr.z, msg: `The customer wants ${D.prod(S.world, fw.p).name.toLowerCase()}` }; }
   if (car.stack.length && (car.full || !s.tray.some((n, i) => s.mach[i] && n > 0) || car.stack.length >= 3)) return near(DROP.x, DROP.z) ? null : { x: DROP.x, z: DROP.z, msg: 'Put it on the counter at the orange Drop mat' };
   const wl = D.prod(S.world, 0);
-  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : isFarm() ? 'apple barrel' : isPirate() ? 'treasure pile' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
+  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : isFarm() ? 'apple barrel' : isPirate() ? 'treasure pile' : isGhost() ? 'ghost jar shelf' : isFort() ? 'crystal pile' : isHex() ? 'gold cart' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
   const pd = Object.values(pads).map(p => p.def).filter(d => s.coins + (s.paid[d.id] || 0) >= d.cost).sort((a, b) => a.cost - b.cost)[0];
   if (pd && !car.stack.length) return { x: pd.x, z: pd.z, msg: `Stand on the square to buy ${pd.label}` };
   if (!car.full) {
@@ -1083,6 +1122,9 @@ function pickGoal() {
       const t = standingTree(car.o.position.x, car.o.position.z, 40);
       if (t) return dist2(car.o.position, t.x, t.z) < 1.8 ? null : { x: t.x, z: t.z, msg: s.chopped < 5 ? (isPirate() ? 'Stand on a red X to dig up treasure' : isFarm() ? 'Stand next to an apple tree to pick its apples' : 'Stand next to a tree to chop it') : '' };
     }
+    if (isGhost()) { const g = ghosts.filter(g => g.state !== 'rise').sort((a, b) => dist2(car.o.position, a.o.position.x, a.o.position.z) - dist2(car.o.position, b.o.position.x, b.o.position.z))[0]; if (g) return { x: g.o.position.x, z: g.o.position.z, msg: s.ghosts < 5 ? 'Stand next to a ghost and your lantern catches it in a jar' : '' }; }
+    if (isFort()) { const u = ufos.filter(u => u.state === 'path').sort((a, b) => b.i - a.i)[0]; if (u) return { x: u.o.position.x, z: u.o.position.z, msg: s.ufos < 5 ? 'Walk near a UFO and your blaster zaps it for crystals' : '' }; }
+    if (isHex()) { const l = lands.filter(l => l.pile > 0).sort((a, b) => b.pile - a.pile)[0]; if (l) return dist2(car.o.position, l.x, l.z) < 1.3 ? null : { x: l.x, z: l.z, msg: s.gathered < 10 ? 'Walk onto your land to collect its royal gold' : '' }; }
     if (isSpace()) {
       let gj = null, gd = 1e9; for (const g of gjelly) { const d = dist2(car.o.position, g.o.position.x, g.o.position.z); if (d < gd) { gd = d; gj = g; } }
       if (gj) return { x: gj.o.position.x, z: gj.o.position.z, msg: 'Walk over the royal jelly to pick it up' };
@@ -1280,7 +1322,7 @@ function updateEvents(dt) {
   }
   // thieves
   const stockTotal = s.stock.reduce((a, b) => a + b, 0);
-  if (!['space', 'farm', 'pirate'].includes(W().id) && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
+  if (!['space', 'farm', 'pirate', 'ghost', 'fort', 'hex'].includes(W().id) && s.sold >= 15 && stockTotal >= 2 && thieves.length < MAX_THIEVES) {
     thiefT -= dt;
     if (thiefT <= 0) {
       const n = s.sold >= 80 && Math.random() < 0.35 ? 2 + (s.sold >= 200 && Math.random() < 0.4 ? 1 : 0) : 1;
@@ -1380,7 +1422,11 @@ function procModel(name, size) {
   inner.scale.setScalar(size); g.userData = { h: 0.86 * size, anims: [] };
   return g;
 }
-function itemModel(l, size) { return l.item[0] === 'proc' ? (l.item[1] === 'battery' ? procBattery(size) : procModel(l.item[1], size)) : inst(l.item[0], l.item[1], size); }
+function itemModel(l, size) {
+  const o = l.item[0] === 'proc' ? (l.item[1] === 'battery' ? procBattery(size) : procModel(l.item[1], size)) : inst(l.item[0], l.item[1], size);
+  if (l.tint) o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.set(l.tint); } }); // plain white models, like the bricks
+  return o;
+}
 function inField(x, z) { return x >= FIELD.x0 && x <= FIELD.x1 && z >= FIELD.z0 && z <= FIELD.z1; }
 function beam(a, b, color) {
   const m = new THREE.Mesh(beamGeo, color ? new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }) : beamMat);
@@ -2373,6 +2419,513 @@ function updateCrew(wk, dt, cap) {
   return true;
 }
 
+// ---------- shared bits for the last five worlds ----------
+const isGhost = () => W().id === 'ghost';
+const isFort = () => W().id === 'fort';
+const isArcade = () => W().id === 'arcade';
+const isHex = () => W().id === 'hex';
+const isCity = () => W().id === 'city';
+function fadeBeams(dt) { for (let k = beams.length - 1; k >= 0; k--) { const b = beams[k]; b.t += dt; b.m.material.opacity = Math.max(0, 0.9 - b.t * 5); if (b.t > 0.2) { root.remove(b.m); beams.splice(k, 1); } } }
+// hand one of the first product (ghost jars, crystals, gold) to whoever earned it: a carrier's stack, else its tray
+function handOut(from, by) {
+  const s = sw(), car = by === 'player' ? player : by && by.stack ? by : null;
+  const cap = car === player ? D.BAG[s.bag] : D.workerCarry(s.bag);
+  if (car && car.stack.length + car.incoming < cap) {
+    car.incoming++;
+    fly(0, from, () => stackTop(car), 0.3, 'stack', () => { car.incoming--; car.stack.push(0); });
+    return true;
+  }
+  if (slotOn(0) && s.tray[0] < D.trayCap(s.mach[0])) {
+    const tr = TRAY(0); s.tray[0]++; // counted now so it can't overfill
+    fly(0, from, () => new THREE.Vector3(tr.x, 0.2, tr.z), 0.9, 'tray', () => syncTray(0));
+    return true;
+  }
+  return false;
+}
+// take one of product 0 from a carrier's stack and send it to (x, z)
+function giveOne(car, x, z, isPlayer) {
+  const idx = car.stack.lastIndexOf(0); if (idx < 0) return false;
+  car.stack.splice(idx, 1);
+  fly(0, stackTop(car), () => new THREE.Vector3(x, 0.6, z), 0.25, 'give', null);
+  if (isPlayer) play('tap', { gap: 40, rate: 1.2 });
+  return true;
+}
+// a helper who fetches product 0 from its tray and takes it somewhere that needs it
+function updateFeeder(wk, dt, cap, spot, give) {
+  const s = sw();
+  if (!spot) { if (wk.state === 'feed') { wk.state = wk.stack.length ? 'toCounter' : 'idle'; wk.wait = 0.2; } return false; }
+  if (!wk.stack.includes(0)) {
+    if (s.tray[0] <= 0 && !wk.incoming) { if (wk.state === 'feed') { wk.state = wk.stack.length ? 'toCounter' : 'idle'; wk.wait = 0.5; } return false; }
+    wk.state = 'feed';
+    const tr = TRAY(0); if (walkTo(wk, tr.x + 0.55, tr.z + 0.3, 2.6, dt)) serveActions(wk, dt, cap, false);
+    return true;
+  }
+  wk.state = 'feed';
+  if (walkVia(wk, spot.x, spot.z, 2.6, dt)) { wk.tick = (wk.tick || 0) - dt; if (wk.tick <= 0) { wk.tick = 0.15; give(wk); } }
+  return true;
+}
+// a helper who earns product 0 out in the field and brings it back to the counter
+function fieldTrip(wk, dt, cap) {
+  const s = sw();
+  if (wk.state === 'toCounter') {
+    const dp = CT[s.counter2 ? wk.ci || 0 : 0].drop;
+    if (walkVia(wk, dp.x - 0.35, dp.z + 0.55, 2.6, dt)) { serveActions(wk, dt, cap, false); if (!wk.stack.length) { wk.state = 'hunt'; wk.ci = pickCi(0, wk.ci); } }
+    return true;
+  }
+  if (wk.stack.length + wk.incoming >= cap) { wk.state = 'toCounter'; return true; }
+  wk.state = 'hunt';
+  return false;
+}
+function coinStack(n) {
+  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0xffc928 });
+  for (let k = 0; k < n; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 14), m); c.position.set((k % 3 - 1) * 0.2, 0.04 + Math.floor(k / 3) * 0.07, 0); g.add(c); }
+  return g;
+}
+function setCoins(holder, n) {
+  if (holder.coinObj) root.remove(holder.coinObj);
+  holder.coinObj = null;
+  if (n > 0) { holder.coinObj = coinStack(Math.min(9, n)); holder.coinObj.position.set(holder.cx, 0, holder.cz); root.add(holder.coinObj); }
+}
+
+// ---------- Haunted Hollow: catch ghosts with your lantern, ghost lamps catch them too ----------
+const CRYPT_AT = [[13.6, -4.6], [13.8, 0.4], [13.6, 5.0]];
+const LAMP_AT = [[9.0, -3.6], [9.2, 4.0], [11.8, 0.6]];
+let ghosts = [], ghostLamps = [], ghostT = 3, hauntT = 40, lanternRing = null;
+function buildGhost() {
+  ghosts = []; ghostLamps = []; ghostT = 2; hauntT = rnd(35, 50);
+  view.classList.add('night');
+  scene.getObjectByName('hemi').intensity = 1.15; scene.getObjectByName('sun').intensity = 1.3;
+  fieldGround(0x3b4636);
+  fenceLine(0x2b2633, 0x3a3444);
+  CRYPT_AT.forEach(([x, z]) => add(inst('grave', 'crypt', 2.0, -Math.PI / 2), x, 0, z));
+  const stones = ['gravestone-round', 'gravestone-cross', 'gravestone-bevel', 'gravestone-broken', 'cross', 'gravestone-decorative'];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x = 7.9 + i * 1.35 + rnd(-0.2, 0.2), z = -5.2 + j * 3.3 + rnd(-0.3, 0.3);
+    if (LAMP_AT.some(([lx, lz]) => (lx - x) ** 2 + (lz - z) ** 2 < 2.2) || (x < 8.4 && z > 0.4 && z < 3.6)) continue;
+    add(inst('grave', pick(stones), 0.75), x, 0, z, -Math.PI / 2 + rnd(-0.2, 0.2));
+  }
+  for (const [x, z] of [[14.3, -6.0], [14.3, 6.1], [7.0, -6.0], [7.0, 6.0], [11.0, 6.1]]) add(inst('grave', pick(['pine', 'pine-crooked']), 2.2), x, 0, z, rnd(0, 6));
+  for (const [x, z] of [[7.3, 0.2], [7.3, 3.8]]) add(inst('grave', 'pumpkin-carved', 0.5), x, 0, z, -Math.PI / 2);
+  lanternRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 40), new THREE.MeshBasicMaterial({ color: 0xffe38a, transparent: true, opacity: 0.35, depthWrite: false }));
+  lanternRing.rotation.x = -Math.PI / 2; lanternRing.position.y = 0.03; root.add(lanternRing);
+  buildLamps();
+}
+function buildLamps() {
+  for (const l of ghostLamps) root.remove(l.g);
+  ghostLamps = [];
+  LAMP_AT.forEach(([x, z], k) => {
+    if (!sw().lamps[k]) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const post = inst('grave', 'lightpost-double', 1.9); g.add(post);
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe38a }));
+    glow.position.y = 1.7; g.add(glow);
+    const range = new THREE.Mesh(new THREE.RingGeometry(D.LAMP_RANGE - 0.06, D.LAMP_RANGE, 48), new THREE.MeshBasicMaterial({ color: 0xffe38a, transparent: true, opacity: 0.16, depthWrite: false }));
+    range.rotation.x = -Math.PI / 2; range.position.y = 0.02; g.add(range);
+    ghostLamps.push({ g, glow, k, x, z, t: rnd(0, 1), reveal: 0 });
+  });
+}
+function spawnGhost(haunt) {
+  const [cx, cz] = pick(CRYPT_AT);
+  const o = inst('grave', 'character-ghost', 0.85); add(o, cx - 1.0, -0.6, cz + rnd(-0.3, 0.3), -Math.PI / 2);
+  o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.82; } });
+  const g = { o, a: animated(o), state: 'rise', t: 0, tx: cx - 2, tz: cz, catch: 0, haunt: !!haunt, h: o.userData.h, stack: [] };
+  ghosts.push(g);
+  return g;
+}
+function catchGhost(g, by) {
+  const s = sw(), k = ghosts.indexOf(g); if (k < 0) return;
+  ghosts.splice(k, 1); s.ghosts++;
+  const pos = g.o.position.clone(); root.remove(g.o);
+  const at = toScreen(pos.clone().setY(0.6)); confetti(at.x, at.y, 12);
+  play('pop', { gap: 40, rate: 1.3 });
+  if (g.haunt) { floatText(at.x, at.y - 30, 'Ghost caught!', true); play('gift'); }
+  handOut(pos.setY(0.6), by);
+  refreshPads();
+}
+function updateGhost(dt) {
+  const s = sw(), lvl = Math.max(1, s.mach[0]), pp = player.o.position, L = D.LANTERN[s.lamp];
+  fadeBeams(dt);
+  lanternRing.position.x = pp.x; lanternRing.position.z = pp.z; lanternRing.scale.setScalar(L.r);
+  ghostT -= dt;
+  if (ghostT <= 0) { ghostT = D.ghostEvery(lvl) * rnd(0.8, 1.2); if (ghosts.filter(g => !g.haunt).length < D.maxGhosts(lvl)) spawnGhost(false); }
+  if (s.sold >= 12) {
+    hauntT -= dt;
+    if (hauntT <= 0) { hauntT = D.hauntEvery(s.sold) * rnd(0.8, 1.2); spawnGhost(true); const c = centre(); floatText(c.x, c.y - 60, 'A ghost is heading for the shop!', true); play('clink', { rate: 0.5 }); }
+  }
+  for (const g of [...ghosts]) {
+    g.t += dt; if (g.a) g.a.mixer.update(dt);
+    const p = g.o.position;
+    if (g.state === 'rise') { p.y = Math.min(0.25, -0.6 + g.t * 0.9); if (g.t > 1) g.state = g.haunt ? 'haunt' : 'wander'; continue; }
+    if (g.state === 'wander') {
+      if (walkTo(g, g.tx, g.tz, 0.55, dt)) { g.tx = rnd(7.4, 14.0); g.tz = rnd(-5.8, 5.8); }
+    } else if (g.state === 'haunt') {
+      const front = customers.find(c => c.state !== 'leave' && !c.ci);
+      if (walkVia(g, CT[0].qx - 0.7, CT[0].qz0 + 0.3, 0.95, dt)) {
+        if (front) { front.state = 'leave'; front.tag.className = 'tag sad'; front.tag.innerHTML = '<span>Boo! Eek!</span>'; s.spooked++; play('clink', { rate: 0.4 }); }
+        const at = toScreen(p.clone().setY(1)); floatText(at.x, at.y - 20, 'Boo!', true);
+        g.state = 'flee'; g.tx = CRYPT_AT[0][0] - 1; g.tz = CRYPT_AT[0][1];
+      }
+    } else if (g.state === 'flee') {
+      if (walkVia(g, g.tx, g.tz, 1.2, dt)) { g.state = 'wander'; g.haunt = false; }
+    }
+    p.y = 0.25 + Math.sin(gameT * 3 + g.t) * 0.1;
+    // your lantern catches ghosts that stay close for a moment
+    if (dist2(pp, p.x, p.z) < L.r * L.r) { g.catch += dt; if (g.catch >= L.t) { catchGhost(g, 'player'); continue; } }
+    else g.catch = Math.max(0, g.catch - dt);
+    g.o.scale.setScalar(Math.max(0.4, 1 - 0.5 * g.catch / L.t));
+  }
+  for (const lp of ghostLamps) {
+    if (lp.reveal < 1) { lp.reveal = Math.min(1, lp.reveal + dt * 1.6); lp.g.scale.setScalar(Math.max(0.01, easeBack(lp.reveal))); }
+    lp.glow.material.color.setHSL(0.13, 1, 0.6 + Math.sin(gameT * 4 + lp.k) * 0.1);
+    lp.t -= dt; if (lp.t > 0) continue;
+    const g = ghosts.filter(g => g.state !== 'rise' && dist2(g.o.position, lp.x, lp.z) < D.LAMP_RANGE ** 2).sort((a, b) => dist2(a.o.position, lp.x, lp.z) - dist2(b.o.position, lp.x, lp.z))[0];
+    if (!g) continue;
+    lp.t = D.LAMP_RATE;
+    beam(new THREE.Vector3(lp.x, 1.7, lp.z), g.o.position.clone().setY(0.6), 0xffe38a);
+    catchGhost(g, 'lamp');
+  }
+}
+function updateGhostHunter(wk, dt, cap) {
+  if (fieldTrip(wk, dt, cap)) return true;
+  const p = wk.o.position;
+  const g = ghosts.find(g => g.haunt && g.state === 'haunt') || ghosts.filter(g => g.state !== 'rise').sort((a, b) => dist2(a.o.position, p.x, p.z) - dist2(b.o.position, p.x, p.z))[0];
+  if (!g) { if (wk.stack.length) wk.state = 'toCounter'; else walkVia(wk, 9.8, 1.8, 2.2, dt); return true; }
+  walkVia(wk, g.o.position.x, g.o.position.z, 2.5, dt);
+  if (dist2(p, g.o.position.x, g.o.position.z) < 0.9) { wk.cool = (wk.cool || 0) + dt; if (wk.cool > D.HUNTER_CATCH) { wk.cool = 0; catchGhost(g, wk); } }
+  return true;
+}
+
+// ---------- Fort Defence: UFOs march down the path; towers and your blaster stop them ----------
+const UFO_PATH = [[15.4, -5.2], [12.8, -5.2], [12.8, -1.6], [9.6, -1.6], [9.6, 4.6], [7.4, 4.6], [7.4, 2.0], [5.6, 2.0]];
+const TOWER_AT = [[11.2, -3.5], [8.1, -0.2], [11.3, 1.5], [8.5, 3.2]];
+const TOWER_KIND = [{ w: 'weapon-ballista', ammo: 'weapon-ammo-arrow', name: 'Ballista' }, { w: 'weapon-cannon', ammo: 'weapon-ammo-cannonball', name: 'Cannon' }, { w: 'weapon-catapult', ammo: 'weapon-ammo-boulder', name: 'Catapult' }, { w: 'weapon-turret', ammo: 'weapon-ammo-bullet', name: 'Turret' }];
+let ufos = [], towers = [], shots = [], waveT = 4, waveLeft = 0, waveGap = 0, heroGun = null, gunT = 0;
+function buildFort() {
+  ufos = []; towers = []; shots = []; waveT = 4; waveLeft = 0; waveGap = 0; gunT = 0;
+  fieldGround(0x6cb85c);
+  fenceLine(0x8a6a4a, 0xb08a5a);
+  const pathM = new THREE.MeshLambertMaterial({ color: 0xd9b77a });
+  for (let k = 0; k < UFO_PATH.length - 1; k++) {
+    const [x0, z0] = UFO_PATH[k], [x1, z1] = UFO_PATH[k + 1];
+    const seg = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(x1 - x0) + 1.0, Math.abs(z1 - z0) + 1.0), pathM);
+    seg.rotation.x = -Math.PI / 2; seg.position.set((x0 + x1) / 2, 0.006 + k * 0.0004, (z0 + z1) / 2); seg.receiveShadow = true; root.add(seg);
+  }
+  add(inst('tower', 'spawn-round', 1.6), 14.6, 0, -5.2);
+  for (const [x, z, n] of [[13.9, 2.8, 'detail-tree-large'], [11.6, 5.6, 'detail-tree'], [14.2, 5.6, 'detail-rocks'], [10.9, -5.9, 'detail-crystal-large'], [7.2, -5.6, 'detail-tree-large'], [14.1, -1.4, 'detail-crystal']]) add(inst('tower', n, 1.1), x, 0, z, rnd(0, 6));
+  add(inst('arena', 'banner', 1.3), 6.6, 0, 0.3, -Math.PI / 2); add(inst('arena', 'banner', 1.3), 6.6, 0, 3.7, -Math.PI / 2);
+  buildTowers();
+  heroGun = inst('blaster', 'blaster-a', 0.45, Math.PI / 2);
+}
+function buildTowers() {
+  for (const t of towers) root.remove(t.g);
+  towers = [];
+  TOWER_AT.forEach(([x, z], k) => {
+    const lvl = sw().towers[k]; if (!lvl) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const base = inst('tower', lvl > 1 ? 'tower-square-bottom-a' : 'tower-round-base', lvl > 1 ? 1.3 : 1.1); g.add(base);
+    const top = inst('tower', TOWER_KIND[k].w, 1.0); top.position.y = base.userData.h * 0.98; g.add(top);
+    const T = D.TOWER[k], range = new THREE.Mesh(new THREE.RingGeometry(T.range - 0.06, T.range, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
+    range.rotation.x = -Math.PI / 2; range.position.y = 0.02; g.add(range);
+    towers.push({ g, top, k, lvl, x, z, y: base.userData.h + 0.4, t: rnd(0, 1), reveal: 0 });
+  });
+}
+function spawnUfo(big) {
+  const kinds = ['enemy-ufo-a', 'enemy-ufo-b', 'enemy-ufo-c'];
+  const o = inst('tower', big ? 'enemy-ufo-d' : pick(kinds), big ? 1.2 : 0.9);
+  const [x, z] = UFO_PATH[0]; add(o, x, 0.7, z);
+  const hp = big ? D.UFO.bigHp : D.UFO.hp;
+  ufos.push({ o, hp, max: hp, big, i: 1, state: 'path', t: 0, hit: 0 });
+}
+function killUfo(u, by) {
+  const s = sw(), k = ufos.indexOf(u); if (k < 0) return;
+  ufos.splice(k, 1); s.ufos++;
+  const pos = u.o.position.clone(); root.remove(u.o);
+  const at = toScreen(pos.clone().setY(0.6)); confetti(at.x, at.y, u.big ? 24 : 12);
+  play('pop', { gap: 40, rate: u.big ? 0.6 : 0.9 });
+  for (let j = 0; j < (u.big ? 3 : 1); j++) handOut(pos.clone().setY(0.6), by);
+  refreshPads();
+}
+function hitUfo(u, dmg, by) { u.hp -= dmg; u.hit = 0.15; if (u.hp <= 0) killUfo(u, by); }
+function updateFort(dt) {
+  const s = sw(), pp = player.o.position, G = D.GUN[s.gun];
+  fadeBeams(dt);
+  if (heroGun && heroGun.parent !== player.o) { heroGun.position.set(0.28, (player.h || 0.8) * 0.45, 0.18); player.o.add(heroGun); }
+  // waves
+  if (waveLeft > 0) { waveGap -= dt; if (waveGap <= 0) { waveGap = 1.3; waveLeft--; spawnUfo(s.ufos >= 25 && waveLeft === 0 && Math.random() < 0.5); } }
+  else { waveT -= dt; if (waveT <= 0) { waveT = D.waveEvery(s.sold) * Math.pow(0.85, Math.max(0, s.mach[0] - 1)) * rnd(0.85, 1.15); waveLeft = D.waveSize(s.sold); if (s.ufos >= 3) { const c = centre(); floatText(c.x, c.y - 60, 'UFOs are coming!', true); } } }
+  for (const u of [...ufos]) {
+    const p = u.o.position; u.t += dt;
+    u.o.rotation.y += dt * 2;
+    if (u.hit > 0) { u.hit -= dt; u.o.scale.setScalar(1.15); } else u.o.scale.setScalar(1);
+    if (u.state === 'path') {
+      const [tx, tz] = UFO_PATH[u.i], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), st = D.UFO.speed * dt;
+      if (d <= st) { p.x = tx; p.z = tz; u.i++; if (u.i >= UFO_PATH.length) u.state = 'steal'; }
+      else { p.x += dx / d * st; p.z += dz / d * st; }
+      p.y = 0.7 + Math.sin(u.t * 3) * 0.08;
+    } else if (u.state === 'steal') {
+      const dx = COUNTER.x - p.x, dz = COUNTER.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.1) { const st = Math.min(d, 1.4 * dt); p.x += dx / d * st; p.z += dz / d * st; p.y = Math.min(1.6, p.y + dt); }
+      else {
+        let n = 0;
+        for (let j = 0; j < (u.big ? 4 : 2); j++) { let best = -1, bc = 0; s.stock.forEach((c, q) => { if (c > bc) { bc = c; best = q; } }); if (best < 0) break; s.stock[best]--; syncCounter(best); n++; }
+        s.stolen += n;
+        const at = toScreen(p.clone()); floatText(at.x, at.y - 20, n ? `A UFO took ${n}!` : 'Nothing to take!', true); play('clink', { rate: 0.6 });
+        u.state = 'away';
+      }
+    } else if (u.state === 'away') {
+      p.y += dt * 3; if (p.y > 9) { root.remove(u.o); ufos.splice(ufos.indexOf(u), 1); continue; }
+    }
+    // your blaster
+    if (u.state !== 'away' && dist2(pp, p.x, p.z) < G.r * G.r) {
+      gunT -= dt;
+      if (gunT <= 0) { gunT = 0.25; beam(new THREE.Vector3(pp.x, 0.5, pp.z), p.clone(), 0xff7a2f); play('zap', { gap: 120, vol: 0.3, rate: 1.4 }); }
+      hitUfo(u, G.dps * dt, 'player');
+    }
+  }
+  // towers fire
+  for (const t of towers) {
+    if (t.reveal < 1) { t.reveal = Math.min(1, t.reveal + dt * 1.6); t.g.scale.setScalar(Math.max(0.01, easeBack(t.reveal))); }
+    const T = D.TOWER[t.k]; t.t -= dt;
+    const u = ufos.filter(u => u.state === 'path' && dist2(u.o.position, t.x, t.z) < T.range ** 2).sort((a, b) => b.i - a.i)[0];
+    if (!u) continue;
+    t.top.rotation.y = Math.atan2(u.o.position.x - t.x, u.o.position.z - t.z);
+    if (t.t > 0) continue;
+    t.t = T.rate / (t.lvl > 1 ? 1.6 : 1);
+    const m = inst('tower', TOWER_KIND[t.k].ammo, 0.3); m.position.set(t.x, t.y, t.z); root.add(m);
+    shots.push({ m, from: new THREE.Vector3(t.x, t.y, t.z), u, t: 0, dur: 0.45, dmg: T.dmg * (t.lvl > 1 ? 1.8 : 1), arc: t.k === 2 ? 1.2 : 0.3 });
+  }
+  for (let k = shots.length - 1; k >= 0; k--) {
+    const sh = shots[k]; sh.t += dt;
+    const q = Math.min(1, sh.t / sh.dur), to = sh.u.o.position;
+    sh.m.position.lerpVectors(sh.from, to, q); sh.m.position.y += Math.sin(q * Math.PI) * sh.arc;
+    if (q >= 1) { root.remove(sh.m); shots.splice(k, 1); if (ufos.includes(sh.u)) hitUfo(sh.u, sh.dmg, 'tower'); }
+  }
+}
+function updateSoldier(wk, dt, cap) {
+  if (fieldTrip(wk, dt, cap)) return true;
+  const p = wk.o.position, S2 = D.SOLDIER;
+  wk.cool = (wk.cool || 0) - dt;
+  const u = ufos.filter(u => u.state !== 'away').sort((a, b) => dist2(a.o.position, p.x, p.z) - dist2(b.o.position, p.x, p.z))[0];
+  if (!u) { if (wk.stack.length) wk.state = 'toCounter'; else walkVia(wk, 8.4, 1.6, 2.2, dt); return true; }
+  const up = u.o.position, d = Math.hypot(up.x - p.x, up.z - p.z);
+  if (d > S2.range) { walkVia(wk, up.x, up.z, 2.6, dt); return true; }
+  faceTo(wk.o, up.x - p.x, up.z - p.z, dt, 12); moveAnim(wk, false, dt);
+  if (wk.cool <= 0) { wk.cool = S2.rate; beam(new THREE.Vector3(p.x, 0.5, p.z), up.clone(), 0x5fd0ff); hitUfo(u, S2.dmg, wk); }
+  return true;
+}
+
+// ---------- Arcade Hall: gamers play the games, which need tokens ----------
+const CAB_AT = [[8.6, -4.2], [8.6, -0.4], [8.6, 4.4], [12.6, -4.2], [12.6, -0.4], [12.6, 4.4]];
+const CAB_MODELS = ['arcade-machine', 'pinball', 'air-hockey', 'basketball-game', 'dance-machine', 'claw-machine'];
+const CAB_NAMES = ['Arcade game', 'Pinball', 'Air hockey', 'Hoops', 'Dance machine', 'Claw machine'];
+let cabs = [], gamers = [], gamerT = 4;
+const cabMat = c => ({ x: c.x - 1.3, z: c.z - 0.6 });
+const cabSpot = c => ({ x: c.x - 0.95, z: c.z + 0.55 });
+function buildArcade() {
+  cabs = []; gamers = []; gamerT = 4;
+  fieldGround(0x4a3a7a);
+  // a checked carpet
+  const tileM = new THREE.MeshLambertMaterial({ color: 0x5c4a96 });
+  for (let x = 6.8; x < 14.6; x += 1.6) for (let z = -6.0; z < 6.2; z += 1.6) if ((Math.round(x / 1.6) + Math.round(z / 1.6)) % 2 === 0) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), tileM); t.rotation.x = -Math.PI / 2; t.position.set(x, 0.006, z); root.add(t); }
+  fenceLine(0xff4fa3, 0x3cc8ff);
+  for (const [x, z] of [[14.3, -6.0], [14.3, 6.0], [7.0, -6.0], [7.0, 6.0]]) add(inst('arcade', 'column', 1.6), x, 0, z);
+  buildCabs();
+}
+function buildCabs() { // adds the games bought since last time
+  CAB_AT.forEach(([x, z], k) => {
+    if (!sw().cabs[k] || cabs.some(c => c.k === k)) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const o = inst('arcade', CAB_MODELS[k], 1.5, -Math.PI / 2); g.add(o);
+    const c = { g, k, x, z, coins: 0, player: null, reveal: 0, give: 0, tag: attachTag() };
+    const m = cabMat(c); c.mat = makeMat(m.x, m.z, 0.9, 0.9, '#ff4fa3', 'Tokens', 'down');
+    c.cx = m.x; c.cz = m.z + 0.75;
+    cabs.push(c);
+  });
+}
+function spawnGamer() {
+  const s = sw(), free = cabs.filter(c => !c.player);
+  if (!free.length) return;
+  const c = pick(free);
+  const kind = Math.random() < 0.4 ? ['arcade', 'character-gamer'] : ['plat', pick(W().customers)];
+  const o = inst(kind[0], kind[1], 0.75); add(o, 14.6, 0, rnd(-1, 1), -Math.PI / 2);
+  const gm = { o, a: animated(o), cab: c, state: 'in', t: 0, wait: 0, h: o.userData.h, stack: [] };
+  c.player = gm; gamers.push(gm);
+}
+function updateArcade(dt) {
+  const s = sw(), pp = player.o.position;
+  if (cabs.length) { gamerT -= dt; if (gamerT <= 0) { gamerT = D.gamerEvery(cabs.length) * rnd(0.8, 1.2); spawnGamer(); } }
+  for (const c of cabs) {
+    if (c.reveal < 1) { c.reveal = Math.min(1, c.reveal + dt * 1.6); c.g.scale.setScalar(Math.max(0.01, easeBack(c.reveal))); }
+    const m = cabMat(c), on = dist2(pp, m.x, m.z) < 0.6;
+    c.give -= dt;
+    if (on && c.give <= 0 && s.cabTok[c.k] < D.CAB_TOKENS && giveOne(player, c.x, c.z, true)) { c.give = 0.12; s.cabTok[c.k]++; s.tokens++; }
+    if (on && c.coins > 0) { payOut(c.coins, c.x, c.z, CAB_NAMES[c.k]); c.coins = 0; setCoins(c, 0); }
+    const n = s.cabTok[c.k];
+    c.tag.className = 'tag' + (n === 0 ? ' sad' : '');
+    c.tag.innerHTML = `<img src="./icons/${D.prod(S.world, 0).icon}.png" alt=""><span>${n}/${D.CAB_TOKENS}</span>`;
+    moveTag(c.tag, c.x, 2.1, c.z);
+  }
+  for (const gm of [...gamers]) {
+    if (gm.a) gm.a.mixer.update(dt);
+    const c = gm.cab, sp = cabSpot(c);
+    if (gm.state === 'in') { if (walkTo(gm, sp.x, sp.z, 2.0, dt)) { gm.state = 'wait'; gm.wait = 0; } }
+    else if (gm.state === 'wait') {
+      faceTo(gm.o, 1, 0, dt, 8); moveAnim(gm, false, dt);
+      if (s.cabTok[c.k] > 0) { s.cabTok[c.k]--; gm.state = 'play'; gm.t = 0; }
+      else if ((gm.wait += dt) > 25) { gm.state = 'out'; const at = toScreen(gm.o.position.clone().setY(1)); floatText(at.x, at.y, 'No tokens!'); }
+    } else if (gm.state === 'play') {
+      gm.t += dt; moveAnim(gm, false, dt); gm.o.position.y = Math.abs(Math.sin(gm.t * 8)) * 0.06;
+      if (gm.t >= D.PLAY_TIME) {
+        gm.o.position.y = 0; s.plays++;
+        c.coins += Math.round(D.cabPay(c.k) * D.PRICE_UP[s.price]); setCoins(c, Math.ceil(c.coins / D.cabPay(c.k)));
+        play('ding', { gap: 100, rate: 1.4 }); gm.state = 'out'; refreshPads();
+      }
+    } else if (gm.state === 'out') {
+      if (c.player === gm) c.player = null;
+      if (walkTo(gm, 14.8, rnd(-0.5, 0.5), 2.0, dt)) { root.remove(gm.o); gamers.splice(gamers.indexOf(gm), 1); }
+    }
+  }
+}
+function updateAttendant(wk, dt, cap) {
+  const s = sw();
+  const c = cabs.filter(c => s.cabTok[c.k] < D.CAB_TOKENS / 2).sort((a, b) => s.cabTok[a.k] - s.cabTok[b.k])[0];
+  const spot = c && cabMat(c);
+  return updateFeeder(wk, dt, cap, spot, w => {
+    if (s.cabTok[c.k] < D.CAB_TOKENS && giveOne(w, c.x, c.z, false)) { s.cabTok[c.k]++; s.tokens++; }
+    else if (!w.stack.includes(0) || s.cabTok[c.k] >= D.CAB_TOKENS) w.state = 'idle';
+  });
+}
+
+// ---------- Hex Kingdom: buy land, each piece makes royal gold ----------
+const HEX_R = 1.25, HEX_W = Math.sqrt(3) * HEX_R, HEX_C = { x: 10.6, z: 0.2 };
+const HEX_CELLS = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1], [1, 1], [-1, -1], [-1, 2]];
+const LAND_MODELS = ['building-farm', 'building-mill', 'building-mine', 'building-sheep', 'building-watermill', 'building-smelter', 'building-tower', 'building-market', 'building-wizard-tower', 'building-castle'];
+const hexPos = k => { const [q, r] = HEX_CELLS[k]; return { x: HEX_C.x + 1.5 * HEX_R * r, z: HEX_C.z + HEX_W * (q + r / 2) }; };
+let lands = [], hexBoat = null;
+function buildHex() {
+  lands = [];
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.x1 - FIELD.x0 + 6, FIELD.z1 - FIELD.z0 + 4), new THREE.MeshLambertMaterial({ color: 0x4aa3d8 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.set((FIELD.x0 + FIELD.x1) / 2 + 3, 0.004, (FIELD.z0 + FIELD.z1) / 2); root.add(sea);
+  fenceLine(0x8a5a33, 0xc99a62);
+  // a little jetty from the gate to the island
+  const jetty = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 1.4), new THREE.MeshLambertMaterial({ color: 0xb08050 })); jetty.position.set(7.4, 0.04, GATE.cz); root.add(jetty);
+  for (let k = 0; k < D.LANDS; k++) { const { x, z } = hexPos(k); const w = inst('hex', 'water', 2.6); add(w, x, -0.05, z); }
+  hexBoat = inst('hex', 'unit-ship', 1.0); add(hexBoat, 14.5, 0.05, 0);
+  buildLands();
+}
+function buildLands() {
+  for (const l of lands) { root.remove(l.g); if (l.coinObj) root.remove(l.coinObj); }
+  lands = [];
+  for (let k = 0; k < sw().land; k++) {
+    const { x, z } = hexPos(k), g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const b = inst('hex', LAND_MODELS[k], 2.5); g.add(b);
+    lands.push({ g, k, x, z, pile: 0, t: rnd(0, D.LAND_RATE), reveal: 1, cx: x - 0.8, cz: z + 0.6 });
+  }
+}
+function updateHex(dt) {
+  const s = sw(), pp = player.o.position;
+  if (hexBoat) { const a = gameT * 0.12; hexBoat.position.set(HEX_C.x + Math.cos(a) * 5.2, 0.05, HEX_C.z + Math.sin(a) * 6.6); hexBoat.rotation.y = -a; }
+  for (const l of lands) {
+    if (l.reveal < 1) { l.reveal = Math.min(1, l.reveal + dt * 1.4); l.g.position.y = -0.6 * (1 - l.reveal); l.g.scale.setScalar(Math.max(0.01, easeBack(l.reveal))); }
+    l.t -= dt;
+    if (l.t <= 0) {
+      l.t = D.LAND_RATE * Math.pow(0.85, Math.max(0, s.mach[0] - 1));
+      if (l.pile < D.LAND_CAP) { l.pile++; setCoins(l, l.pile); }
+      else handOut(new THREE.Vector3(l.x, 0.8, l.z), null); // a full pile goes to the cart by itself
+    }
+    if (l.pile > 0 && dist2(pp, l.x, l.z) < 1.3) {
+      l.give = (l.give || 0) - dt;
+      if (l.give <= 0 && player.stack.length + player.incoming < D.BAG[s.bag]) { l.give = 0.1; l.pile--; s.gathered++; setCoins(l, l.pile); handOut(new THREE.Vector3(l.cx, 0.3, l.cz), 'player'); }
+    }
+  }
+}
+function updateVillager(wk, dt, cap) {
+  if (fieldTrip(wk, dt, cap)) return true;
+  const p = wk.o.position, l = lands.filter(l => l.pile > 0).sort((a, b) => b.pile - a.pile)[0];
+  if (!l) { if (wk.stack.length) wk.state = 'toCounter'; else walkVia(wk, 8.3, 1.4, 2.2, dt); return true; }
+  if (walkVia(wk, l.x - 0.6, l.z, 2.6, dt)) {
+    wk.tick = (wk.tick || 0) - dt;
+    if (wk.tick <= 0) { wk.tick = 0.15; l.pile--; sw().gathered++; setCoins(l, l.pile); handOut(new THREE.Vector3(l.cx, 0.3, l.cz), wk); }
+  }
+  return true;
+}
+
+// ---------- Brick City: carry bricks to building sites; finished floors pay rent ----------
+const SITE_AT = [[9.0, -3.7], [12.6, -3.7], [9.0, 3.6], [12.6, 3.6]];
+const SITE_MODELS = ['building-a', 'building-c', 'building-e', 'building-g'];
+let sites = [];
+const siteMat = st => ({ x: st.x - 1.75, z: st.z + 0.9 });
+function buildCity() {
+  sites = [];
+  fieldGround(0x8d8d99);
+  const walkM = new THREE.MeshLambertMaterial({ color: 0xd6d0c4 });
+  for (const [x, z, w, d] of [[10.8, 0, 8.6, 1.3], [10.8, -6.1, 8.6, 0.5], [10.8, 6.1, 8.6, 0.5]]) { const sw2 = new THREE.Mesh(new THREE.PlaneGeometry(w, d), walkM); sw2.rotation.x = -Math.PI / 2; sw2.position.set(x, 0.007, z); root.add(sw2); }
+  for (let x = 7.4; x < 14.6; x += 1.2) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff })); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.009, 0); root.add(d); }
+  fenceLine(0xf28c28, 0xffffff);
+  add(inst('shops', 'building-skyscraper-a', 4.2), 15.6, 0, -2.0, -Math.PI / 2);
+  add(inst('shops', 'building-skyscraper-b', 4.2), 15.6, 0, 3.2, -Math.PI / 2);
+  add(inst('shops', 'detail-parasol-a', 0.9), 7.1, 0, -1.2);
+  buildSites();
+}
+function buildSites() { // adds the sites bought since last time
+  SITE_AT.forEach(([x, z], k) => {
+    const floors = sw().sites[k]; if (floors < 0 || sites.some(st => st.k === k)) return;
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const lot = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), new THREE.MeshLambertMaterial({ color: 0xb59a74 })); lot.rotation.x = -Math.PI / 2; lot.position.y = 0.01; g.add(lot);
+    const st = { g, k, x, z, floors, rent: 0, rt: D.RENT_TIME, give: 0, bld: null, scaf: null, reveal: 0, tag: attachTag() };
+    const m = siteMat(st); st.mat = makeMat(m.x, m.z, 0.9, 0.9, '#f28c28', 'Bricks', 'down');
+    st.cx = m.x; st.cz = m.z + 0.8;
+    sites.push(st); dressSite(st);
+  });
+}
+function dressSite(st) {
+  if (st.bld) st.g.remove(st.bld); if (st.scaf) st.g.remove(st.scaf);
+  st.bld = null; st.scaf = null;
+  if (st.floors > 0) {
+    st.bld = inst('shops', SITE_MODELS[st.k], 2.5, -Math.PI / 2);
+    st.bld.scale.y *= 0.3 + 0.7 * st.floors / D.MAX_FLOORS; st.g.add(st.bld);
+  }
+  if (st.floors < D.MAX_FLOORS) {
+    const sc = new THREE.Group(), pm = new THREE.MeshLambertMaterial({ color: 0xf2b134 }), h = 0.5 + (st.floors + 1) * 0.55;
+    for (const [px, pz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), pm); p.position.set(px, h / 2, pz); sc.add(p); }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.06, 2.3), new THREE.MeshLambertMaterial({ color: 0xc9b089, transparent: true, opacity: 0.7 })); top.position.y = h; sc.add(top);
+    st.scaf = sc; st.g.add(sc);
+  }
+}
+function addBrick(st) {
+  const s = sw(); s.siteBricks[st.k]++;
+  if (s.siteBricks[st.k] >= D.floorBricks(st.floors)) {
+    s.siteBricks[st.k] = 0; st.floors++; s.sites[st.k] = st.floors; s.floorsBuilt++;
+    dressSite(st); st.reveal = 0;
+    const at = toScreen(new THREE.Vector3(st.x, 2, st.z)); confetti(at.x, at.y, 30); floatText(at.x, at.y - 20, st.floors >= D.MAX_FLOORS ? 'Building finished!' : `Floor ${st.floors} done!`, true); play('unlock');
+    refreshPads();
+  }
+}
+function updateCity(dt) {
+  const s = sw(), pp = player.o.position;
+  for (const st of sites) {
+    if (st.reveal < 1) { st.reveal = Math.min(1, st.reveal + dt * 1.6); st.g.scale.setScalar(Math.max(0.01, easeBack(st.reveal))); }
+    const m = siteMat(st), on = dist2(pp, m.x, m.z) < 0.6, need = st.floors < D.MAX_FLOORS;
+    st.give -= dt;
+    if (on && need && st.give <= 0 && giveOne(player, st.x, st.z, true)) { st.give = 0.12; addBrick(st); }
+    if (st.floors > 0) {
+      st.rt -= dt;
+      if (st.rt <= 0) { st.rt = D.RENT_TIME; if (st.rent < D.rentPay(st.k, st.floors) * D.RENT_CAP) { st.rent += Math.round(D.rentPay(st.k, st.floors) * D.PRICE_UP[s.price]); setCoins(st, Math.ceil(st.rent / D.rentPay(st.k, st.floors))); } }
+      if (on && st.rent > 0) { payOut(st.rent, st.x, st.z, 'Rent'); st.rent = 0; s.rents++; setCoins(st, 0); }
+    }
+    st.tag.className = 'tag';
+    st.tag.innerHTML = need ? `<img src="./icons/${D.prod(S.world, 0).icon}.png" alt=""><span>${s.siteBricks[st.k]}/${D.floorBricks(st.floors)}</span>` : '<span>Finished</span>';
+    moveTag(st.tag, st.x, 0.8 + (st.floors + 1) * 0.55, st.z);
+  }
+}
+function updateBuilder(wk, dt, cap) {
+  const st = sites.filter(st => st.floors < D.MAX_FLOORS).sort((a, b) => a.floors - b.floors)[0];
+  return updateFeeder(wk, dt, cap, st && siteMat(st), w => {
+    if (st.floors < D.MAX_FLOORS && giveOne(w, st.x, st.z, false)) addBrick(st);
+    else w.state = 'idle';
+  });
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -2390,6 +2943,11 @@ function frame(now) {
   if (isPirate()) updatePirate(dt);
   if (isTown()) updateTown(dt);
   if (isRace()) updateRace(dt);
+  if (isGhost()) updateGhost(dt);
+  if (isFort()) updateFort(dt);
+  if (isArcade()) updateArcade(dt);
+  if (isHex()) updateHex(dt);
+  if (isCity()) updateCity(dt);
   updatePileTag();
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
@@ -2496,6 +3054,11 @@ function showWorlds() {
   showModal(`<h2>Worlds</h2><div class="wl">${rows}</div><button class="go" data-close>Close</button>`);
 }
 const INTRO = {
+  ghost: 'Ghosts drift out of the crypts after dark. Stand next to one and your lantern catches it in a jar to sell. Some ghosts sneak into the shop to scare customers, so catch them first, then build ghost lamps.',
+  fort: 'UFOs fly down the dirt path towards your shop and try to take your stock. Walk near them and your blaster zaps them for crystals, then build towers along the path.',
+  arcade: 'Make tokens and prizes. Buy arcade games for the hall, and put tokens in them on the pink mat. Gamers play the games and leave coins for you to collect.',
+  hex: 'Your kingdom is a little island. Buy new pieces of land and each one makes royal gold. Walk onto the land to collect it, then sell it with the other things you make.',
+  city: 'Make bricks and sell them. Start a building site, carry bricks to it to build floor after floor, and collect the rent from every finished floor.',
   snack: 'Make snacks, carry them to the counter and sell them. Watch out for sneaky thieves!',
   space: 'Aliens live in the craters past the blue force field. Walk into them and your shield zaps them for royal jelly. Sell the jelly, then hire laser troopers and build laser cannons.',
   farm: 'Pick apples in the orchard and grow vegetables to sell. Shoo the crows away before they eat your apples, and build scarecrows to keep them off.',
@@ -2506,6 +3069,11 @@ const INTRO = {
   camp: 'Chop trees in the forest for logs and sell them. When night falls, keep the campfire burning so campers keep coming.',
 };
 const HELP_EXTRA = {
+  ghost: '<li><b>Stand next to a ghost</b> and your lantern catches it in a jar. A <b>brighter lantern</b> reaches further. <b>Ghost hunters</b> and <b>ghost lamps</b> catch them too. Catch ghosts heading for the shop before they scare customers.</li>',
+  fort: '<li><b>Walk near a UFO</b> and your blaster zaps it for crystals. UFOs that reach the end of the path take things from your counter. Build a <b>ballista, cannon, catapult and turret</b> along the path, and hire <b>soldiers</b>.</li>',
+  arcade: '<li><b>Buy arcade games</b> in the hall. Stand on the pink <b>Tokens</b> mat to fill a game with tokens and pick up its coins. <b>Attendants</b> fill the games for you.</li>',
+  hex: '<li><b>Buy new land</b> on the square at the edge of the island. Each piece makes <b>royal gold</b>: walk onto it to collect it. Full land sends gold to the cart, and <b>villagers</b> collect it too.</li>',
+  city: '<li><b>Start a building site</b>, then stand on its orange <b>Bricks</b> mat to add bricks. Each finished floor pays <b>rent</b>: stand on the mat to collect it. <b>Builders</b> carry bricks for you.</li>',
   snack: '<li><b>Drive-through</b> cars buy lots at once. Catch <b>thieves</b> by running into them.</li>',
   space: '<li><b>Walk into the aliens</b> past the blue force field. Your shield zaps them and they drop <b>royal jelly</b>. A bigger shield zaps faster.</li><li><b>Laser troopers</b> hunt aliens and bring the jelly back. <b>Laser cannons</b> zap aliens near them and beam the jelly to the jelly tank.</li><li>If an alien <b>raids</b> your counter, run over and zap it!</li>',
   farm: '<li><b>Stand next to an apple tree</b> in the orchard to pick its apples. They grow back.</li><li><b>Crows</b> land on trees and eat the apples. Run to the tree to shoo them. <b>Scarecrows</b> keep crows away from trees near them.</li><li><b>Fruit pickers</b> pick apples for you, and <b>picker sheds</b> send apples to the apple barrel.</li>',
@@ -2586,6 +3154,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, crows: () => crows, boats: () => boats, houses: () => houses, vans: () => vans, racers: () => racers, pits: () => pits, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, ghosts: () => ghosts, ghostLamps: () => ghostLamps, ufos: () => ufos, towers: () => towers, cabs: () => cabs, gamers: () => gamers, lands: () => lands, sites: () => sites, crows: () => crows, boats: () => boats, houses: () => houses, vans: () => vans, racers: () => racers, pits: () => pits, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);
