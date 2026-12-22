@@ -252,7 +252,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
-  aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
+  pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
   for (const k in itemPool) delete itemPool[k];
   $('tags').innerHTML = '';
@@ -381,10 +381,13 @@ function addCashier(pop, ci = 0) {
   setAct(obj.a, 'idle');
   if (pop) { const at = toScreen(o.position); confetti(at.x, at.y, 20); }
 }
+// the jelly tank and the log pile only show up once a cannon or a hut is there to fill them
+const fedByBuilding = () => isCamp() ? sw().huts.some(Boolean) : isSpace() ? sw().cannons.some(Boolean) : true;
+const slotOn = i => sw().mach[i] > 0 && !(D.prod(S.world, i).wild && !fedByBuilding());
 function refreshMachines(first) {
   const s = sw();
   machines.forEach((m, i) => {
-    const on = s.mach[i] > 0;
+    const on = slotOn(i);
     if (!first && on && !m.g.visible) m.reveal = 0;
     m.g.visible = on; m.tray.visible = on; if (m.inMat) m.inMat.visible = on;
   });
@@ -445,7 +448,7 @@ function updateFlyers(dt) {
 // ---------- moving people ----------
 const colliders = () => {
   const out = [];
-  sw().mach.forEach((lvl, i) => { if (lvl) out.push({ c: true, x: SLOTS[i][0], z: SLOTS[i][1], r: 0.75 }); });
+  sw().mach.forEach((lvl, i) => { if (slotOn(i)) out.push({ c: true, x: SLOTS[i][0], z: SLOTS[i][1], r: 0.75 }); });
   if (sw().counter2) { const c = CT[1]; out.push({ c: false, x0: c.x - c.w / 2 - 0.25, x1: c.x + c.w / 2 + 0.25, z0: c.z - c.d / 2 - 0.25, z1: c.z + c.d / 2 + 0.25 }); }
   out.push({ c: false, x0: COUNTER.x - COUNTER.w / 2 - 0.25, x1: COUNTER.x + COUNTER.w / 2 + 0.25, z0: COUNTER.z - COUNTER.d / 2 - 0.25, z1: COUNTER.z + COUNTER.d / 2 + 0.25 });
   return out;
@@ -901,18 +904,18 @@ function padDefs() {
   if (built >= 2 && s.speed < D.SPEED.length - 1) out.push({ id: `spd-${s.speed}`, x: GPAD.spd[0], z: GPAD.spd[1], cost: D.speedCost(s.speed), label: 'Run faster', glyph: 'shoe', done: () => { s.speed++; play('boost'); } });
   if (s.sold >= 5 && s.workers < D.MAX_WORKERS) out.push({ id: `wk-${s.workers}`, x: GPAD.wk[0], z: GPAD.wk[1], cost: D.workerCost(s.workers), label: wd.id !== 'snack' ? (s.workers % 2 ? 'Helper' : wd.id === 'space' ? 'Laser trooper' : 'Lumberjack') : s.workers ? `Worker ${s.workers + 1}` : 'Hire worker', glyph: 'person', done: () => { s.workers++; addWorker(true); play('hire'); } });
   if (s.sold >= 8 && !s.cashier) out.push({ id: 'cash', x: GPAD.cash[0], z: GPAD.cash[1], cost: D.CASHIER_COST, label: 'Hire cashier', glyph: 'coin', done: () => { s.cashier = true; addCashier(true); play('hire'); } });
-  if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && lvl && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
+  if (s.sold >= 15) s.mach.forEach((lvl, i) => { if (i < 6 && slotOn(i) && !s.belt[i]) { const b = BELTPAD(i); out.push({ id: `belt${i}`, x: b.x, z: b.z, cost: D.beltCost(w, i), label: 'Belt', glyph: 'belt', done: () => { s.belt[i] = true; buildBelts(); play('boost'); } }); } });
   if (wd.id === 'space') {
     if (s.zapped >= 3 && s.shield < D.SHIELD.length - 1) out.push({ id: `shield-${s.shield}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.shieldCost(s.shield), label: 'Bigger shield', glyph: 'shield', done: () => { s.shield++; play('boost'); } });
     CANNON_AT.forEach(([x, z], k) => {
-      if (!s.cannons[k] && (k ? s.cannons[k - 1] : s.sold >= 10)) out.push({ id: `can${k}`, x, z, cost: D.cannonCost(k, 0), label: 'Laser cannon', glyph: 'laser', big: true, done: () => { s.cannons[k] = 1; buildCannons(); play('unlock'); } });
+      if (!s.cannons[k] && (k ? s.cannons[k - 1] : s.sold >= 10)) out.push({ id: `can${k}`, x, z, cost: D.cannonCost(k, 0), label: 'Laser cannon', glyph: 'laser', big: true, done: () => { s.cannons[k] = 1; buildCannons(); refreshMachines(); refreshPads(); play('unlock'); } });
       if (s.cannons[k] === 1 && s.sold >= 40) out.push({ id: `can${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.cannonCost(k, 1), label: 'Double laser', glyph: 'laser', done: () => { s.cannons[k] = 2; buildCannons(); play('boost'); } });
     });
   }
   if (wd.id === 'camp') {
     if (s.chopped >= 3 && s.axe < D.AXE.length - 1) out.push({ id: `axe-${s.axe}`, x: GPAD.drive[0], z: GPAD.drive[1], cost: D.axeCost(s.axe), label: 'Sharper axe', glyph: 'axe', done: () => { s.axe++; play('boost'); } });
     HUT_AT.forEach(([x, z], k) => {
-      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: 'Woodcutter hut', icon: 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); play('unlock'); } });
+      if (!s.huts[k] && (k ? s.huts[k - 1] : s.sold >= 10)) out.push({ id: `hut${k}`, x, z, cost: D.hutCost(k, 0), label: 'Woodcutter hut', icon: 'tent-canvas', big: true, done: () => { s.huts[k] = 1; buildHuts(); refreshMachines(); refreshPads(); play('unlock'); } });
       if (s.huts[k] === 1 && s.sold >= 40) out.push({ id: `hut${k}-2`, x: x - 1.25, z: z + 0.6, cost: D.hutCost(k, 1), label: 'Bigger hut', glyph: 'up', done: () => { s.huts[k] = 2; buildHuts(); play('boost'); } });
     });
   }
@@ -1009,6 +1012,8 @@ function pickGoal() {
   const fw = front && front.wants.find(w => w.got < w.qty && s.stock[w.p] === 0);
   if (fw && !car.stack.includes(fw.p) && s.tray[fw.p] > 0 && !s.belt[fw.p]) { const tr = TRAY(fw.p); if (!near(tr.x, tr.z)) return { x: tr.x, z: tr.z, msg: `The customer wants ${D.prod(S.world, fw.p).name.toLowerCase()}` }; }
   if (car.stack.length && (car.full || !s.tray.some((n, i) => s.mach[i] && n > 0) || car.stack.length >= 3)) return near(DROP.x, DROP.z) ? null : { x: DROP.x, z: DROP.z, msg: 'Put it on the counter at the orange Drop mat' };
+  const wl = D.prod(S.world, 0);
+  if (wl.wild && slotOn(0) && !s.belt[0] && s.tray[0] >= D.trayCap(s.mach[0]) && !car.full && !car.stack.length) { const tr = TRAY(0); return near(tr.x, tr.z) ? null : { x: tr.x, z: tr.z, msg: `The ${isCamp() ? 'log pile' : 'jelly tank'} is full. Carry it to the counter, or buy a belt or a helper`, always: true }; }
   const pd = Object.values(pads).map(p => p.def).filter(d => s.coins + (s.paid[d.id] || 0) >= d.cost).sort((a, b) => a.cost - b.cost)[0];
   if (pd && !car.stack.length) return { x: pd.x, z: pd.z, msg: `Stand on the square to buy ${pd.label}` };
   if (!car.full) {
@@ -1714,6 +1719,19 @@ function updateJack(wk, dt, cap, idx) {
   }
 }
 
+// a tag over the log pile or jelly tank: how full it is, and a nudge when it's full
+let pileTag = null;
+function updatePileTag() {
+  const s = sw(), l = D.prod(S.world, 0);
+  if (!l.wild || !slotOn(0)) { if (pileTag) pileTag.style.display = 'none'; return; }
+  if (!pileTag || !pileTag.isConnected) { pileTag = document.createElement('div'); tags.appendChild(pileTag); }
+  const cap = D.trayCap(s.mach[0]), full = s.tray[0] >= cap;
+  pileTag.style.display = ''; pileTag.className = 'tag' + (full ? ' sad' : '');
+  pileTag.innerHTML = `<img src="./icons/${l.icon}.png" alt=""><span>${full ? 'Full! Take to counter' : `${Math.min(s.tray[0], cap)}/${cap}`}</span>`;
+  const tr = TRAY(0), at = toScreen(new THREE.Vector3(tr.x, 1.1, tr.z)), r = view.getBoundingClientRect();
+  pileTag.style.transform = `translate(${at.x - r.left}px,${at.y - r.top}px) translate(-50%,-100%)`;
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -1726,6 +1744,7 @@ function frame(now) {
   if (cashier2Obj && cashier2Obj.a) cashier2Obj.a.mixer.update(dt);
   if (isSpace()) updateSpace(dt);
   if (isCamp()) updateCamp(dt);
+  updatePileTag();
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
   renderer.render(scene, camera);
