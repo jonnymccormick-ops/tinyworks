@@ -21,6 +21,9 @@ Walk around a little shop: carry what the machines make to the counter, serve th
 - **Events**: party orders, machines that jam (stand next to fix, or hire a mechanic) and golden items to grab.
 - Build all six machines, then buy the star square to open the next world: **Snack Factory**, then **Space Mine**, then **Survival Camp**, then **Fruit Farm**, **Robot Factory**, **Pirate Cove**, **Delivery Town**, **Pit Stop**, **Haunted Hollow**, **Fort Defence**, **Arcade Hall**, **Hex Kingdom** and **Brick City**.
 
+- **Boss battles**: now and then a big boss (a different one in each world) heads for your counter. Stand next to it to fight it for a big prize, or it grabs half the counter stock.
+- **Rush mode**: the stopwatch button starts a 3-minute challenge with customers coming twice as fast. Your best in each world is saved.
+
 ## The worlds
 - **Snack Factory**: the drive-through road and sneaky thieves (up to 3 at once) who grab from the counter. Thieves raid the Survival Camp too.
 - **Space Mine**: an alien field past a force field. Walk into aliens and your shield zaps them for **royal jelly**. Bigger shield, **laser troopers** who hunt aliens, three **laser cannons** (each with a double-laser upgrade) that beam jelly to the jelly tank, and **alien raids** on the counter.

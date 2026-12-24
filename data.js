@@ -354,6 +354,12 @@ export const SITES = 4, siteCost = k => [200, 1500, 6000, 18000][k];
 export const MAX_FLOORS = 5, floorBricks = f => 6 + 2 * f;
 export const RENT_TIME = 18, rentPay = (k, floors) => Math.round([6, 14, 30, 60][k] * floors), RENT_CAP = 6;
 
+// ---- Boss battles and rush mode (every world) ----
+export const BOSS_FIRST = [150, 240], BOSS_EVERY = [240, 360], BOSS_SPEED = 0.36, BOSS_REACH = 1.8;
+export const bossHp = built => 10 + 2 * built;                     // seconds of standing next to it
+export const bossPrize = (w, sw) => Math.round(Math.max(250, 60 * WORLDS[w].lines.reduce((t, l, i) => t + (sw.mach[i] ? l.price : 0), 0)) * PRICE_UP[sw.price]);
+export const RUSH_TIME = 180;
+
 export const SOLARS = 3, solarCost = k => [400, 2500, 8000][k], SOLAR_EVERY = 7; // seconds per power from each panel
 export const PARTY_MULT = 4, GOLD_MULT = 10;
 
@@ -597,6 +603,11 @@ export function goal(w, n) {
     { text: `Build the ${WORLDS[w].recipes[0].name.toLowerCase()} station`, kind: 'recipe', target: 1, reward: 4000 },
     { text: 'Open a second counter', kind: 'counter2', target: 1, reward: 5000 },
   ]);
+  list.push(
+    { text: 'Beat a boss', kind: 'bosses', target: 1, reward: 2000 },
+    { text: 'Sell 30 things in rush mode', kind: 'rushBest', target: 30, reward: 3000 },
+    { text: 'Beat 5 bosses', kind: 'bosses', target: 5, reward: 10000 },
+  );
   if (n < list.length) return list[n];
   const k = n - list.length + 1, t = 1000 * Math.pow(2, k);
   return { text: `Sell ${t.toLocaleString('en')} things`, kind: 'sold', target: t, reward: 8000 * Math.pow(2, k) };
@@ -655,6 +666,8 @@ export function goalProgress(sw, g) {
     case 'sites': return sw.sites.filter(f => f >= 0).length;
     case 'floors': return sw.floorsBuilt;
     case 'rents': return sw.rents;
+    case 'bosses': return sw.bosses;
+    case 'rushBest': return sw.rushBest;
   }
   return 0;
 }
@@ -670,7 +683,7 @@ export function awayRate(sw, w) {
 }
 
 export function newWorld(w) {
-  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0, axe: 0, huts: [0, 0, 0], chopped: 0, fed: 0, nights: 0, fuel: 5, shooed: 0, scare: [0, 0, 0], power: 6, gen: 0, solar: [0, 0, 0], charged: 0, shore: [0, 0, 0], sunk: 0, delivered: 0, vans: [0, 0, 0], pits: 0, crew: 0, boxes: 1, lamp: 0, lamps: [0, 0, 0], ghosts: 0, spooked: 0, gun: 0, towers: [0, 0, 0, 0], ufos: 0, stolen: 0, cabs: [0, 0, 0, 0, 0, 0], cabTok: [0, 0, 0, 0, 0, 0], tokens: 0, plays: 0, land: 0, gathered: 0, sites: [-1, -1, -1, -1], siteBricks: [0, 0, 0, 0], floorsBuilt: 0, rents: 0 };
+  return { open: w === 0, coins: w === 0 ? 0 : 50, mach: [1, 0, 0, 0, 0, 0, 0, 0], tray: [0, 0, 0, 0, 0, 0, 0, 0], stock: [0, 0, 0, 0, 0, 0, 0, 0], pile: 0, paid: {}, bag: 0, speed: 0, workers: 0, cashier: false, sold: 0, soldBy: [0, 0, 0, 0, 0, 0, 0, 0], recIn: [[0, 0], [0, 0]], rooms: { west: false, kitchen: false, south: false }, stock2: [0, 0, 0, 0, 0, 0, 0, 0], pile2: 0, counter2: false, cashier2: false, mech: false, parties: 0, caught: 0, golds: 0, fixed: 0, belt: [false, false, false, false, false, false], drive: false, price: 0, shop: 0, goal: 0, vip: 0, cars: 0, shield: 0, cannons: [0, 0, 0], zapped: 0, raids: 0, axe: 0, huts: [0, 0, 0], chopped: 0, fed: 0, nights: 0, fuel: 5, shooed: 0, scare: [0, 0, 0], power: 6, gen: 0, solar: [0, 0, 0], charged: 0, shore: [0, 0, 0], sunk: 0, delivered: 0, vans: [0, 0, 0], pits: 0, crew: 0, boxes: 1, lamp: 0, lamps: [0, 0, 0], ghosts: 0, spooked: 0, gun: 0, towers: [0, 0, 0, 0], ufos: 0, stolen: 0, cabs: [0, 0, 0, 0, 0, 0], cabTok: [0, 0, 0, 0, 0, 0], tokens: 0, plays: 0, land: 0, gathered: 0, sites: [-1, -1, -1, -1], siteBricks: [0, 0, 0, 0], floorsBuilt: 0, rents: 0, bosses: 0, rushBest: 0 };
 }
 export function newSave() {
   return { v: 2, world: 0, worlds: WORLDS.map((_, w) => newWorld(w)), muted: false, last: Date.now(), seenHelp: false };
@@ -706,6 +719,7 @@ export function loadSave(raw) {
       sw.gun = int(ow.gun, 0, GUN.length - 1); sw.ufos = int(ow.ufos, 0, 1e9); sw.stolen = int(ow.stolen, 0, 1e9);
       sw.tokens = int(ow.tokens, 0, 1e9); sw.plays = int(ow.plays, 0, 1e9); sw.land = int(ow.land, 0, LANDS); sw.gathered = int(ow.gathered, 0, 1e9);
       sw.floorsBuilt = int(ow.floorsBuilt, 0, 1e9); sw.rents = int(ow.rents, 0, 1e9);
+      sw.bosses = int(ow.bosses, 0, 1e9); sw.rushBest = int(ow.rushBest, 0, 1e9);
       for (let k = 0; k < 3; k++) sw.lamps[k] = int(ow.lamps && ow.lamps[k], 0, 1);
       for (let k = 0; k < 4; k++) { sw.towers[k] = int(ow.towers && ow.towers[k], 0, 2); sw.sites[k] = ow.sites ? int(ow.sites[k], -1, MAX_FLOORS) : -1; sw.siteBricks[k] = int(ow.siteBricks && ow.siteBricks[k], 0, 99); }
       for (let k = 0; k < 6; k++) { sw.cabs[k] = int(ow.cabs && ow.cabs[k], 0, 1); sw.cabTok[k] = int(ow.cabTok && ow.cabTok[k], 0, CAB_TOKENS); }

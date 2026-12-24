@@ -202,7 +202,7 @@ function worldModels(w) {
     robot: [['factory', 'machine-fortified'], ['factory', 'pipe-large-long'], ['factory', 'structure-yellow-tall'], ['factory', 'robot-arm-a'], ['factory', 'robot-arm-b'], ['factory', 'warning-orange'], ['factory', 'box-large'], ['factory', 'cone'], ['factory', 'conveyor-stripe']],
     camp: [['camp', 'tool-axe'], ['camp', 'fence-doorway'], ['camp', 'tent-canvas'], ['camp', 'tree'], ['camp', 'structure-canvas'], ['camp', 'signpost'], ['camp', 'barrel'], ['camp', 'tree-autumn'], ['camp', 'grass-large'], ['camp', 'fence'], ['camp', 'campfire-pit'], ['camp', 'rock-flat-grass'], ['camp', 'box-large']],
   }[wd.id];
-  return list.concat(extra).filter(([k]) => k !== 'proc').concat(wd.lines.filter(l => l.src[0] === 'proc').map(l => ['food', l.src[1].split(':')[1]]));
+  return list.concat(extra, [BOSSES[wd.id].m]).filter(([k]) => k !== 'proc').concat(wd.lines.filter(l => l.src[0] === 'proc').map(l => ['food', l.src[1].split(':')[1]]));
 }
 async function loadWorld(w, onProg) {
   const list = worldModels(w); let n = 0;
@@ -264,6 +264,7 @@ function makeMat(x, z, w, h, color, label, kind, rot = 0) {
 // ---------- building the world ----------
 function clearWorld() {
   root.clear();
+  boss = null; bossT = rnd(D.BOSS_FIRST[0], D.BOSS_FIRST[1]);
   ghosts = []; ghostLamps = []; lanternRing = null; ufos = []; towers = []; shots = []; heroGun = null; cabs = []; gamers = []; lands = []; hexBoat = null; sites = [];
   boats = []; shoreGuns = []; balls = []; sea = null; houses = []; vans = []; racers = []; pits = []; crows = []; scarecrows = []; genObj = null; solars = []; powerTag = null; pileTag = null; aliens = []; gjelly = []; cannons = []; beams = []; shieldObj = null; trees = []; huts = []; fireObj = null; fireTag = null;
   player = null; workers = []; customers = []; cars = []; roomWalls = {}; roomFloors = {}; beltItems = []; beltGroup = null; driveGroup = null; flyers = []; pads = {}; machines = []; trays = []; counterStacks = []; pileGroups = []; cashierObj = null; cashier2Obj = null; arrow = null; decor = {}; mixers = []; mats.length = 0;
@@ -751,7 +752,7 @@ function serveFront(c, dt) {
     const base = c.wants.reduce((t, w) => t + w.qty * D.prod(S.world, w.p).price, 0);
     const v = Math.round(base * D.PRICE_UP[s.price] * (c.vip ? D.VIP_MULT : 1) * (c.car ? D.CAR_MULT : 1) * (c.party ? D.PARTY_MULT : 1) * (rush.on > 0 ? D.RUSH_MULT : 1) * campMult());
     c.wants.forEach(w => { s.soldBy[w.p] += w.qty; });
-    s.sold += wantTotal(c); if (c.vip) s.vip++; if (c.car) s.cars++; if (c.party) { s.parties++; const cc = toScreen(c.o.position); confetti(cc.x, cc.y, 40); }
+    s.sold += wantTotal(c); if (challenge.on) { challenge.sold += wantTotal(c); challenge.coins += v; } if (c.vip) s.vip++; if (c.car) s.cars++; if (c.party) { s.parties++; const cc = toScreen(c.o.position); confetti(cc.x, cc.y, 40); }
     c.state = 'leave'; c.value = v;
     payToPile(v, c.car, c.ci || 0);
     if (c.a) setAct(c.a, 'emote-yes');
@@ -767,11 +768,11 @@ function placeTag(c, y) {
 function updateCustomers(dt) {
   const s = sw(), shop = D.SHOP[s.shop];
   // rush hour now and then
-  if (s.sold >= 30) {
+  if (s.sold >= 30 && !challenge.on) {
     if (rush.on > 0) { rush.on -= dt; if (rush.on <= 0) { rush.next = rnd(150, 240); } }
     else { rush.next -= dt; if (rush.next <= 0) { rush.on = 40; play('world'); const c = centre(); floatText(c.x, c.y - 60, 'Rush hour!', true); } }
   }
-  const rate = shop.rate * (rush.on > 0 ? 2 : 1);
+  const rate = shop.rate * (rush.on > 0 || challenge.on ? 2 : 1);
   spawnT -= dt;
   const waiting = customers.filter(c => c.state !== 'leave').length;
   if (spawnT <= 0 && waiting < shop.q && !campClosed()) { spawnCustomer(); spawnT = rnd(2.2, 4.2) * (s.cashier ? 0.8 : 1) / (1 + 0.2 * (s.mach.filter(Boolean).length - 1) + 0.15 * s.workers) / rate; }
@@ -1099,6 +1100,7 @@ function pickGoal() {
   if (isCity() && car.stack.includes(0)) { const st = sites.find(st => st.floors < D.MAX_FLOORS); if (st) { const m = siteMat(st); return dist2(car.o.position, m.x, m.z) < 0.6 ? null : { x: m.x, z: m.z, msg: 'Take bricks to the building site on the orange Bricks mat' }; } }
   if (isCity()) { const st = sites.find(st => st.rent > 0 && !car.stack.length); if (st && sw().rents < 3) { const m = siteMat(st); return { x: m.x, z: m.z, msg: 'Collect the rent from your building' }; } }
   if (isArcade()) { const c = cabs.find(c => c.coins > 0); if (c && sw().plays < 5) { const m = cabMat(c); return { x: m.x, z: m.z, msg: 'Collect the coins from the game' }; } }
+  if (boss && boss.state === 'in') return { x: boss.o.position.x, z: boss.o.position.z, msg: `${BOSSES[W().id].name} is heading for your counter! Stand next to it to fight it`, always: true };
   const crow = isFarm() && s.shooed < 3 && crows.find(c => c.state === 'eat');
   if (crow) return { x: crow.tree.x, z: crow.tree.z, msg: 'A crow is eating your apples! Run to the tree to shoo it', always: true };
   const raider = isSpace() && aliens.find(a => a.raid && a.state !== 'rise');
@@ -2928,6 +2930,107 @@ function updateBuilder(wk, dt, cap) {
   });
 }
 
+// ---------- boss battles: now and then a big boss heads for your counter ----------
+const BOSSES = {
+  snack: { m: ['chars', 'character-raider'], name: 'Giant Snack Thief' },
+  space: { m: ['space', 'alien'], name: 'Alien Queen' },
+  camp: { m: ['chars', 'character-raider'], name: 'Bandit Boss' },
+  farm: { m: ['chars', 'character-male-e'], name: 'Farmer Grumble' },
+  robot: { m: ['chars', 'character-robot'], name: 'Mega Robot' },
+  pirate: { m: ['chars', 'character-raider'], name: 'Pirate Captain' },
+  town: { m: ['cars', 'van'], name: 'Runaway Van' },
+  race: { m: ['cars', 'race-future'], name: 'Rival Racer' },
+  ghost: { m: ['grave', 'character-vampire'], name: 'Count Spooky' },
+  fort: { m: ['tower', 'enemy-ufo-d'], name: 'UFO Mothership' },
+  arcade: { m: ['arcade', 'character-gamer'], name: 'Champion Gamer' },
+  hex: { m: ['chars', 'character-knight'], name: 'Black Knight' },
+  city: { m: ['chars', 'character-worker'], name: 'Wrecking Boss' },
+};
+let boss = null, bossT = 200, bossZap = 0;
+function resetBoss() { boss = null; bossT = rnd(D.BOSS_FIRST[0], D.BOSS_FIRST[1]); }
+function spawnBoss() {
+  const s = sw(), b = BOSSES[W().id], fly = W().id === 'fort';
+  const o = inst(b.m[0], b.m[1], fly ? 2.6 : 2.1);
+  const from = hasField() ? { x: 13.4, z: 0.4 } : { x: CT[0].spawn.x, z: CT[0].spawn.z + 4 };
+  add(o, from.x, fly ? 1.2 : 0, from.z, -Math.PI / 2);
+  const built = s.mach.slice(0, 6).filter(Boolean).length, hp = D.bossHp(built);
+  boss = { o, a: animated(o), hp, max: hp, state: 'in', t: 0, hit: 0, fly, h: o.userData.h, stack: [], tag: attachTag('boss') };
+  play('world'); const c = centre(); floatText(c.x, c.y - 70, `${b.name} is coming!`, true);
+}
+function bossTag() {
+  const pct = Math.max(0, boss.hp / boss.max) * 100;
+  boss.tag.innerHTML = `<span>${BOSSES[W().id].name}</span><b class="hp"><i style="width:${pct.toFixed(0)}%"></i></b>`;
+  moveTag(boss.tag, boss.o.position.x, (boss.h || 1.5) + (boss.fly ? 1.4 : 0.35), boss.o.position.z);
+}
+function endBoss() { root.remove(boss.o); boss.tag.remove(); boss = null; bossT = rnd(D.BOSS_EVERY[0], D.BOSS_EVERY[1]); }
+function updateBoss(dt) {
+  const s = sw();
+  if (!boss) {
+    if (s.sold < 25 || challenge.on) return;
+    bossT -= dt; if (bossT <= 0) spawnBoss();
+    return;
+  }
+  if (boss.a) boss.a.mixer.update(dt);
+  const p = boss.o.position, pp = player.o.position;
+  boss.t += dt;
+  if (boss.state === 'in') {
+    if (boss.fly) { const dx = COUNTER.x - p.x, dz = COUNTER.z - p.z, d = Math.hypot(dx, dz); if (d > 0.1) { const st = Math.min(d, D.BOSS_SPEED * dt); p.x += dx / d * st; p.z += dz / d * st; } else boss.state = 'grab'; p.y = 1.2 + Math.sin(boss.t * 2) * 0.12; boss.o.rotation.y += dt; }
+    else if (walkVia(boss, CT[0].qx - 0.9, CT[0].qz0 - 0.2, D.BOSS_SPEED, dt)) boss.state = 'grab';
+    // stand next to the boss to fight it
+    if (dist2(pp, p.x, p.z) < D.BOSS_REACH ** 2) {
+      boss.hp -= dt; boss.hit = 0.12;
+      bossZap -= dt; if (bossZap <= 0) { bossZap = 0.22; beam(new THREE.Vector3(pp.x, 0.6, pp.z), new THREE.Vector3(p.x, (boss.fly ? 1.2 : 0) + (boss.h || 1.5) * 0.5, p.z), 0xffd23f); play('zap', { gap: 120, vol: 0.3, rate: 1.2 }); }
+    }
+    if (boss.hp <= 0) {
+      const v = D.bossPrize(S.world, s); s.bosses++;
+      const at = toScreen(p.clone().setY(1.2)); confetti(at.x, at.y, 60); floatText(at.x, at.y - 40, 'Boss beaten!', true);
+      payOut(v, p.x, p.z, 'Boss prize');
+      endBoss(); refreshPads(); return;
+    }
+  } else if (boss.state === 'grab') {
+    let n = 0;
+    for (let q = 0; q < D.NP; q++) { const take = Math.ceil(s.stock[q] / 2); if (take) { s.stock[q] -= take; syncCounter(q); n += take; } }
+    const at = toScreen(p.clone().setY(1.2)); floatText(at.x, at.y - 30, n ? `The boss grabbed ${n} things!` : 'The boss found nothing to grab', true); play('clink', { rate: 0.5 });
+    boss.state = 'away';
+  } else if (boss.state === 'away') {
+    if (boss.fly) { p.y += dt * 3; if (p.y > 9) { endBoss(); return; } }
+    else if (walkTo(boss, CT[0].exit.x, CT[0].exit.z, 1.6, dt) || Math.abs(p.x) > 9.2) { endBoss(); return; }
+  }
+  boss.o.scale.setScalar(boss.hit > 0 ? 1.08 : 1); boss.hit -= dt;
+  bossTag();
+}
+
+// ---------- rush mode: three minutes to sell as much as you can ----------
+const challenge = { on: false, t: 0, sold: 0, coins: 0 };
+function showRush() {
+  const s = sw();
+  showModal(`<h2>Rush mode</h2><p>You have 3 minutes to sell as much as you can. Customers come twice as fast, so keep the counter full!</p><p>Your best in the ${W().name}: <b>${s.rushBest}</b> things.</p><button class="go" data-rush>Start!</button><button class="ghost" data-close>Not now</button>`);
+}
+function startRush() {
+  challenge.on = true; challenge.t = D.RUSH_TIME; challenge.sold = 0; challenge.coins = 0;
+  rush.on = 0; if (boss) endBoss();
+  play('world'); const c = centre(); floatText(c.x, c.y - 60, 'Go go go!', true);
+  $('chal').classList.add('on');
+}
+function stopRush(show) {
+  if (!challenge.on) return;
+  challenge.on = false; $('chal').classList.remove('on');
+  if (!show) return;
+  const s = sw(), rec = challenge.sold > s.rushBest;
+  if (rec) s.rushBest = challenge.sold;
+  save(); refreshPads();
+  play(rec ? 'unlock' : 'ding'); if (rec) { const c = centre(); confetti(c.x, c.y, 60); }
+  showModal(`<h2>${rec ? 'New record!' : "Time's up!"}</h2><p>You sold <b>${challenge.sold}</b> things for <b>${D.fmt(challenge.coins)}</b> ${W().coin}.</p><p>Your best in the ${W().name}: <b>${s.rushBest}</b> things.</p><button class="go" data-rush>Go again</button><button class="ghost" data-close>Done</button>`);
+}
+function updateRush(dt) {
+  if (!challenge.on) return;
+  challenge.t -= dt;
+  const m = Math.floor(Math.max(0, challenge.t) / 60), sec = Math.floor(Math.max(0, challenge.t) % 60);
+  $('chal').innerHTML = `<span class="ct">${m}:${String(sec).padStart(2, '0')}</span><span>Sold <b>${challenge.sold}</b></span>`;
+  $('chal').classList.toggle('low', challenge.t < 20);
+  if (challenge.t <= 0) stopRush(true);
+}
+
 // ---------- the loop ----------
 let last = performance.now(), saveT = 0, uiT = 0;
 function frame(now) {
@@ -2950,6 +3053,8 @@ function frame(now) {
   if (isArcade()) updateArcade(dt);
   if (isHex()) updateHex(dt);
   if (isCity()) updateCity(dt);
+  updateBoss(dt); updateRush(dt);
+  if (!isSpace() && !isRobot() && !isGhost() && !isFort()) fadeBeams(dt);
   updatePileTag();
   updateWorkers(dt); updateCustomers(dt); updateMachines(dt); updateBelts(dt); updateFlyers(dt); updateGuide(dt); updateDecor(dt); updateGoal(dt); updateEvents(dt);
   updateCamera(dt);
@@ -3042,6 +3147,7 @@ async function goWorld(k, isNew) {
   const ld = $('loading'); $('lmsg').textContent = `Off to the ${D.WORLDS[k].name}…`; $('lbar').style.width = '0'; ld.classList.remove('off');
   save();
   await loadWorld(k, (n, tot) => { $('lbar').style.width = (n / tot * 100) + '%'; });
+  stopRush(false);
   S.world = k; buildWorld(); $('wname').textContent = W().name; save();
   ld.classList.add('off'); switching = false;
   if (isNew) { play('world'); const c = centre(); confetti(c.x, c.y, 40); showModal(`<h2>Welcome to the ${W().name}!</h2><p>${INTRO[W().id]}</p><p>Your other worlds keep earning if they have a cashier and a worker.</p><button class="go" data-close>Let's go!</button>`); }
@@ -3096,6 +3202,8 @@ function showHelp() {
     <li><b>Stand still on a square</b> to spend the coins on your back on it (walking across one quickly doesn't spend anything): new machines, faster machines, a bigger stack, running shoes and a cashier.</li>
     <li><b>Hire workers</b> on the person square (up to 8). They carry from the machines to the counter for you, and carry more when you buy a bigger stack.</li>
     <li><b>Belts</b> carry things from a machine to the counter by themselves.</li>${HELP_EXTRA[wd.id]}
+    <li><b>Bosses</b> turn up now and then and head for your counter. Stand next to one to fight it and win a big prize, or it grabs half your stock.</li>
+    <li><b>Rush mode</b> (the stopwatch button) gives you 3 minutes to sell as much as you can. Try to beat your best!</li>
     <li><b>VIPs</b> with a gold crown pay 3 times as much, but they won't wait forever. In <b>rush hour</b> everyone pays more.</li>
     <li>Tap the <b>goal</b> at the top when it turns green to collect a reward.</li>
     <li>Build all six machines, then buy the star square to open a new world.</li></ol>
@@ -3106,6 +3214,7 @@ function hideModal() { $('modal').classList.remove('on'); }
 $('modal').addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) { hideModal(); goWorld(+g.dataset.go); return; }
   if (e.target.closest('[data-collect]') || (pendingAway && e.target.id === 'modal')) { collectAway(); hideModal(); return; }
+  if (e.target.closest('[data-rush]')) { audioInit(); hideModal(); startRush(); return; }
   if (e.target.closest('[data-close]') || e.target.id === 'modal') { audioInit(); play('tap'); hideModal(); }
 });
 let pendingAway = null;
@@ -3140,6 +3249,7 @@ function drawMute() { $('bmute').innerHTML = S.muted ? SPK_OFF : SPK_ON; }
 $('bmute').addEventListener('click', () => { audioInit(); S.muted = !S.muted; drawMute(); play('tap'); save(); });
 $('bworld').addEventListener('click', () => { audioInit(); play('tap'); showWorlds(); });
 $('bhelp').addEventListener('click', () => { audioInit(); play('tap'); showHelp(); });
+$('brush').addEventListener('click', () => { audioInit(); play('tap'); if (challenge.on) return; showRush(); });
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 
 // ---------- start ----------
@@ -3156,6 +3266,6 @@ async function start(hot) {
   if (!offerAway() && !S.seenHelp) { S.seenHelp = true; showHelp(); }
   last = performance.now();
   if (!T) requestAnimationFrame(frame);
-  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, ghosts: () => ghosts, ghostLamps: () => ghostLamps, ufos: () => ufos, towers: () => towers, cabs: () => cabs, gamers: () => gamers, lands: () => lands, sites: () => sites, crows: () => crows, boats: () => boats, houses: () => houses, vans: () => vans, racers: () => racers, pits: () => pits, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
+  if (T && T.ready) T.ready({ S: () => S, frame, goWorld, scene: () => scene, camera: () => camera, player: () => player, workers: () => workers, customers: () => customers, pads: () => pads, keys, joy, save, refreshPads, inst, itemModel, D, thieves: () => thieves, boss: () => boss, challenge, startRush, spawnBoss, ghosts: () => ghosts, ghostLamps: () => ghostLamps, ufos: () => ufos, towers: () => towers, cabs: () => cabs, gamers: () => gamers, lands: () => lands, sites: () => sites, crows: () => crows, boats: () => boats, houses: () => houses, vans: () => vans, racers: () => racers, pits: () => pits, aliens: () => aliens, gjelly: () => gjelly, cannons: () => cannons, trees: () => trees, huts: () => huts, night: () => night });
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => start(d)); else start(window.claude?.hot?.data);

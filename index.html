@@ -52,6 +52,15 @@ button:focus-visible{outline:3px solid #6a5cff;outline-offset:2px}
 #goal.done .gb{display:none}
 #rush{position:absolute;right:10px;top:10px;background:#ff6fb5;color:#fff;font-weight:700;border-radius:14px;padding:8px 12px;box-shadow:0 3px 0 #0002;display:none;max-width:45%}
 #rush.on{display:block}
+#chal{position:absolute;right:10px;top:10px;background:#ff3c6f;color:#fff;font-weight:700;border-radius:16px;padding:8px 14px;box-shadow:0 3px 0 #0002;display:none;align-items:center;gap:12px;font-size:17px;z-index:2}
+#chal.on{display:flex}
+#chal .ct{font-size:24px;font-variant-numeric:tabular-nums}
+#chal.low{animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.08)}}
+.tag.boss{flex-direction:column;align-items:stretch;gap:3px;background:#3a2340;color:#fff;padding:5px 10px}
+.tag .hp{display:block;width:120px;height:9px;border-radius:5px;background:#ffffff40;overflow:hidden}
+.tag .hp i{display:block;height:100%;background:#ff4f4f;border-radius:5px}
+#modal .ghost{margin:10px auto 0;display:block;background:none;color:#7a6a80;font-weight:600;font-size:16px;padding:8px 14px;min-height:44px}
 #party{position:absolute;left:10px;top:74px;background:#7c5cff;color:#fff;font-weight:700;border-radius:14px;padding:6px 12px;box-shadow:0 3px 0 #0002;display:none;align-items:center;gap:4px;font-size:15px;z-index:2}
 #party.on{display:flex}#party img{width:24px;height:24px;background:#fff;border-radius:6px}
 .tag.party{background:#efe9ff;border:2px solid #7c5cff}
@@ -96,10 +105,11 @@ button:focus-visible{outline:3px solid #6a5cff;outline-offset:2px}
     <button class="round" id="bworld" aria-label="Worlds"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2340" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
     <div class="wname" id="wname">Snack Factory</div>
     <div id="wallet"><svg class="coin-i" id="coinicon" viewBox="0 0 40 40"><circle cx="20" cy="21" r="17" fill="#e0a21b"/><circle cx="20" cy="19" r="17" fill="#ffd23f"/><circle cx="20" cy="19" r="12" fill="none" stroke="#e8a91f" stroke-width="3"/><path d="M15 15l3 8 2-6 2 6 3-8" fill="none" stroke="#c98a10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="cn"><span id="coins">0</span><span id="rate">coins</span></div></div>
+    <button class="round" id="brush" aria-label="Rush mode"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2340" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 3h4M18.5 6.5l1.5-1.5"/></svg></button>
     <button class="round" id="bhelp" aria-label="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2340" stroke-width="2.6" stroke-linecap="round"><path d="M9 9.2a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.8v.7"/><circle cx="12" cy="18" r=".6" fill="#3a2340"/></svg></button>
     <button class="round" id="bmute" aria-label="Sound on or off"></button>
   </div>
-  <div id="view"><div id="tags"></div><button id="goal" aria-label="Goal"><span class="gt"></span><span class="gn"></span><span class="gb"><i></i></span></button><div id="rush"></div><div id="party"></div><div id="joy"><i></i></div><div id="hint"></div></div>
+  <div id="view"><div id="tags"></div><button id="goal" aria-label="Goal"><span class="gt"></span><span class="gn"></span><span class="gb"><i></i></span></button><div id="rush"></div><div id="chal"></div><div id="party"></div><div id="joy"><i></i></div><div id="hint"></div></div>
 </div>
 <div id="fx"></div>
 <div id="modal"><div class="box" id="mbox"></div></div>
