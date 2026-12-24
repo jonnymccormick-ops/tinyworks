@@ -98,6 +98,8 @@ function getModel(kit, name) {
   return cache[k];
 }
 // A copy of a model, standing on y=0, centred, with its biggest side = size.
+// models built facing away from the camera's idea of forward, so people walk face first
+const BACKWARDS = new Set(['space/astronautA', 'space/astronautB', 'space/alien']);
 function inst(kit, name, size = 1, rot = 0) {
   const t = loaded[kit + '/' + name];
   const g = new THREE.Group();
@@ -106,7 +108,7 @@ function inst(kit, name, size = 1, rot = 0) {
   const s = t.box.getSize(new THREE.Vector3()), c = t.box.getCenter(new THREE.Vector3());
   const k = size / Math.max(s.x, s.y, s.z, 1e-3);
   m.position.set(-c.x * k, -t.box.min.y * k, -c.z * k); m.scale.setScalar(k);
-  const inner = new THREE.Group(); inner.add(m); inner.rotation.y = rot; g.add(inner);
+  const inner = new THREE.Group(); inner.add(m); inner.rotation.y = rot + (BACKWARDS.has(kit + '/' + name) ? Math.PI : 0); g.add(inner);
   g.userData = { anims: t.anims, model: m, h: s.y * k };
   return g;
 }
